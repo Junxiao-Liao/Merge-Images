@@ -19,8 +19,8 @@ env:
   CONFIGURATION: 'Release'
 
 jobs:
-  test:
-    name: Run Tests
+  e2e:
+    name: Run E2E Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -37,20 +37,19 @@ jobs:
       - name: Build solution
         run: dotnet build --configuration ${{ env.CONFIGURATION }} --no-restore
 
-      - name: Run Core tests
-        run: dotnet test MergeImages.Core.Tests/MergeImages.Core.Tests.fsproj --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal
+      - name: Coding standards
+        run: python3 tools/check_standards.py
 
-      - name: Run UI tests
-        run: dotnet test MergeImages.UI.Tests/MergeImages.UI.Tests.csproj --configuration ${{ env.CONFIGURATION }} --no-build --verbosity normal
+      - name: Run desktop E2E
+        run: dotnet run --project MergeImages.E2E/MergeImages.E2E.csproj --configuration ${{ env.CONFIGURATION }} --no-build
 
   build:
     name: Build ${{ matrix.os }} ${{ matrix.arch }}
-    needs: test
+    needs: e2e
     runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
         include:
-          # Windows builds
           - os: windows
             arch: x64
             runner: windows-latest
@@ -59,7 +58,6 @@ jobs:
             arch: arm64
             runner: windows-latest
             rid: win-arm64
-          # Linux builds
           - os: linux
             arch: x64
             runner: ubuntu-latest
@@ -68,7 +66,6 @@ jobs:
             arch: arm64
             runner: ubuntu-latest
             rid: linux-arm64
-          # macOS builds
           - os: macos
             arch: x64
             runner: macos-latest

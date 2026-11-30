@@ -22,10 +22,11 @@ namespace MergeImages.UI.ViewModels
         [ObservableProperty]
         private MergeOptionsViewModel _options = new(MergeDirection.Vertical, BackgroundColorChoice.Transparent);
 
-        // Expose enum values for binding
-        public IReadOnlyList<MergeDirection> AvailableDirections { get; } = Enum.GetValues<MergeDirection>();
 
-        // Wrapper properties for immutable record fields to enable two-way binding
+        public IReadOnlyList<MergeDirection> AvailableDirections { get; } = Enum.GetValues<MergeDirection>();
+        public IReadOnlyList<MergeMode> AvailableModes { get; } = Enum.GetValues<MergeMode>();
+
+
         public MergeDirection Direction
         {
             get => Options.Direction;
@@ -39,6 +40,38 @@ namespace MergeImages.UI.ViewModels
                 }
             }
         }
+
+        public MergeMode Mode
+        {
+            get => Options.Mode;
+            set
+            {
+                if (Options.Mode != value)
+                {
+                    Options = Options with { Mode = value };
+                    OnPropertyChanged(nameof(Mode));
+                    OnPropertyChanged(nameof(Options));
+                    OnPropertyChanged(nameof(IsScrollStitch));
+                }
+            }
+        }
+
+        public int ScrollStitchSensitivity
+        {
+            get => Options.ScrollStitchSensitivity;
+            set
+            {
+                var clamped = Math.Clamp(value, 0, 100);
+                if (Options.ScrollStitchSensitivity != clamped)
+                {
+                    Options = Options with { ScrollStitchSensitivity = clamped };
+                    OnPropertyChanged(nameof(ScrollStitchSensitivity));
+                    OnPropertyChanged(nameof(Options));
+                }
+            }
+        }
+
+        public bool IsScrollStitch => Mode == MergeMode.ScrollStitch;
 
         public bool CanMerge => ImageCards.Count > 1;
 
@@ -87,7 +120,7 @@ namespace MergeImages.UI.ViewModels
                 ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"
             };
 
-            // Avoid duplicates by path
+
             var existing = new HashSet<string>(ImageCards.Select(c => c.FilePath), StringComparer.OrdinalIgnoreCase);
 
             var filtered = filePaths
@@ -117,7 +150,7 @@ namespace MergeImages.UI.ViewModels
             if (item is not null)
             {
                 ImageCards.Remove(item);
-                // Reassign order to keep it sequential
+
                 for (int i = 0; i < ImageCards.Count; i++)
                 {
                     var ic = ImageCards[i];
@@ -138,6 +171,9 @@ namespace MergeImages.UI.ViewModels
         {
             Options = options;
             OnPropertyChanged(nameof(Direction));
+            OnPropertyChanged(nameof(Mode));
+            OnPropertyChanged(nameof(ScrollStitchSensitivity));
+            OnPropertyChanged(nameof(IsScrollStitch));
         }
 
         public void ReorderImages(int oldIndex, int newIndex)
@@ -151,7 +187,7 @@ namespace MergeImages.UI.ViewModels
             ImageCards.RemoveAt(oldIndex);
             ImageCards.Insert(newIndex, item);
 
-            // Reassign order to keep it sequential
+
             for (int i = 0; i < ImageCards.Count; i++)
             {
                 var ic = ImageCards[i];

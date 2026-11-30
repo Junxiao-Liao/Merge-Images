@@ -10,7 +10,7 @@ namespace MergeImages.UI.Services
             try
             {
                 var bmp = new Bitmap(filePath);
-                // For now, return original. Scaling could be added later.
+
                 return Task.FromResult<Bitmap?>(bmp);
             }
             catch

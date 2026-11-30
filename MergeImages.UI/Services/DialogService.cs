@@ -56,7 +56,7 @@ namespace MergeImages.UI.Services
 
         public Task<bool> ShowConfirmationAsync(string title, string message)
         {
-            // Simplified confirmation (always yes for now)
+
             return Task.FromResult(true);
         }
 

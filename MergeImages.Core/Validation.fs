@@ -9,7 +9,7 @@ module Validation =
     let private supportedExtensions =
         set [ ".png"; ".jpg"; ".jpeg"; ".webp"; ".bmp"; ".tiff"; ".tif" ]
 
-    /// Validate an image file path by extension and existence.
+
     let validateImageFile (filePath: string) : Result<unit, Types.ValidationError> =
         if String.IsNullOrWhiteSpace filePath then
             Result.Error (Types.ValidationError.InvalidImageFormat filePath)

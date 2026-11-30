@@ -21,7 +21,7 @@ namespace MergeImages.UI.ViewModels
 
         public bool CanExport => MergedImageSource != null;
 
-    // Provide enum values for binding in XAML
+
     public ExportFormat[] AvailableExportFormats { get; } = System.Enum.GetValues<ExportFormat>();
 
         public PreviewViewModel(

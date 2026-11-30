@@ -19,7 +19,7 @@
     </Design.DataContext>
 
     <Grid RowDefinitions="Auto,* ,Auto" ColumnDefinitions="*">
-        <!-- Toolbar -->
+
         <StackPanel Orientation="Horizontal" Margin="12" Spacing="8">
             <Button Content="Select Images" Command="{Binding SelectImagesCommand}" />
             <TextBlock Text="Images:" VerticalAlignment="Center" />
@@ -29,30 +29,37 @@
             <ComboBox ItemsSource="{Binding AvailableDirections}"
                       SelectedItem="{Binding Direction}"
                       Width="120" />
+            <TextBlock Text="Mode" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding AvailableModes}"
+                      SelectedItem="{Binding Mode}"
+                      Width="130" />
+            <TextBlock Text="Confidence" VerticalAlignment="Center" IsVisible="{Binding IsScrollStitch}" />
+            <Slider Minimum="0" Maximum="100" Width="100" VerticalAlignment="Center"
+                    Value="{Binding ScrollStitchSensitivity}" IsVisible="{Binding IsScrollStitch}" />
             <Button Content="Merge" Command="{Binding MergeCommand}" IsEnabled="{Binding CanMerge}" />
         </StackPanel>
 
-        <!-- Image list -->
+
     <Border Grid.Row="1" Margin="12" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8"
         DragDrop.AllowDrop="True" DragDrop.DragOver="OnDragOver" DragDrop.Drop="OnDrop">
             <Grid RowDefinitions="Auto,*">
-                <!-- Header with Clear button -->
+
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                     <TextBlock Grid.Column="0" Text="Selected Images (Drag to reorder):" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Content="Clear" Command="{Binding ClearAllImagesCommand}" 
+                    <Button Grid.Column="1" Content="Clear" Command="{Binding ClearAllImagesCommand}"
                             IsEnabled="{Binding !!ImageCards.Count}" />
                 </Grid>
 
-                <!-- Image cards or hint text -->
+
                 <ScrollViewer Grid.Row="1">
                     <Panel>
-                        <!-- Hint text when no images -->
-                        <TextBlock Text="Drag and drop images here to get started" 
-                                   FontSize="16" Foreground="Gray" 
+
+                        <TextBlock Text="Drag and drop images here to get started"
+                                   FontSize="16" Foreground="Gray"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    IsVisible="{Binding !ImageCards.Count}" />
-                        
-                        <!-- Image cards -->
+
+
                         <ItemsControl ItemsSource="{Binding ImageCards}" x:Name="ImageCardsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageCardViewModel">
@@ -64,11 +71,11 @@
                                             DragDrop.DragLeave="OnCardDragLeave"
                                             DragDrop.Drop="OnCardDrop">
                                         <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                                            <!-- Drag handle -->
-                                            <Border Grid.Column="0" Width="20" VerticalAlignment="Stretch" 
+
+                                            <Border Grid.Column="0" Width="20" VerticalAlignment="Stretch"
                                                     Background="Transparent" Cursor="Hand"
                                                     ToolTip.Tip="Drag to reorder">
-                                                <TextBlock Text="⋮⋮" FontSize="16" 
+                                                <TextBlock Text="⋮⋮" FontSize="16"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                                            Foreground="Gray" />
                                             </Border>
@@ -78,7 +85,7 @@
                                                 <TextBlock Text="{Binding Order, StringFormat='Order: {0}'}" FontSize="11" Foreground="Gray" />
                                             </StackPanel>
                                             <Button Grid.Column="3" Content="✕" Width="32" Height="32"
-                                                    Command="{Binding DataContext.RemoveImageCommand, ElementName=RootWindow}" 
+                                                    Command="{Binding DataContext.RemoveImageCommand, ElementName=RootWindow}"
                                                     CommandParameter="{Binding Id}"
                                                     ToolTip.Tip="Remove this image" />
                                         </Grid>
@@ -91,7 +98,7 @@
             </Grid>
         </Border>
 
-        <!-- Status bar -->
+
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="12" Spacing="12">
             <TextBlock Text="Ready" />
             <TextBlock Text="{Binding CanMerge, StringFormat=Can Merge: {0}}" />

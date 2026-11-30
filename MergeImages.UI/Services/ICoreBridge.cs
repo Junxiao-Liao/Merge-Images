@@ -5,10 +5,11 @@ using MergeImages.UI.Models;
 
 namespace MergeImages.UI.Services
 {
-    // Minimal bridge interface to backend core for tests and VM logic
+
     public interface ICoreBridge
     {
         Task<Bitmap> MergeAsync(IReadOnlyList<string> orderedImagePaths, MergeOptionsViewModel options);
+        Task<byte[]> MergeBytesAsync(IReadOnlyList<string> orderedImagePaths, MergeOptionsViewModel options);
         Task<bool> ExportAsync(Bitmap image, ExportFormat format, string outputPath);
     }
 }
