@@ -46,6 +46,14 @@ if (Math.Abs(PngWidth(horizontalScrollBytes) - 1291) > 100 || PngHeight(horizont
     throw new InvalidOperationException($"Unexpected horizontal Scroll Stitch dimensions: {PngWidth(horizontalScrollBytes)}x{PngHeight(horizontalScrollBytes)}");
 }
 
+var reversedScrollBytes = await bridge.MergeBytesAsync(
+    new[] { scrollSecond, scrollFirst },
+    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch, 35));
+if (PngWidth(reversedScrollBytes) != 375 || PngHeight(reversedScrollBytes) != 1596)
+{
+    throw new InvalidOperationException($"Reversed scroll inputs were not preserved by direct fallback: {PngWidth(reversedScrollBytes)}x{PngHeight(reversedScrollBytes)}");
+}
+
 var fallbackBytes = await bridge.MergeBytesAsync(
     new[] { red, blue },
     new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch, 35));
