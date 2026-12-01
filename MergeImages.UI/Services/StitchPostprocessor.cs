@@ -50,7 +50,7 @@ namespace MergeImages.UI.Services
                     for (var outX = 0; outX < FingerprintWidth; outX++)
                     {
                         var sourceX = margin + outX * stride;
-                        Fingerprint[fingerprintOffset + outX] = rowGray[Math.Min(Width - 1, sourceX)];
+                        Fingerprint[fingerprintOffset + outX] = rowGray[sourceX];
                     }
                     var edgeOffset = y * 64;
                     for (var edgeIndex = 0; edgeIndex < 64; edgeIndex++)

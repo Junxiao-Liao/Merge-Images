@@ -89,6 +89,7 @@ namespace MergeImages.UI.Services
         public string ModelVersion { get; set; } = string.Empty;
         public string ModelInputShape { get; set; } = string.Empty;
         public string PostprocessorVersion { get; set; } = string.Empty;
+        public string PostprocessorConfigHash { get; set; } = string.Empty;
         public string Confidence { get; set; } = string.Empty;
         public List<StitchPlanInput> Inputs { get; set; } = new();
         public List<StitchPlanPair> Pairs { get; set; } = new();

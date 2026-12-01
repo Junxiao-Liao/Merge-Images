@@ -59,6 +59,7 @@ namespace MergeImages.UI.Services
                     ModelVersion = modelHash != null ? "scrollstitch-fp16-" + modelHash[..12] : "unknown",
                     ModelInputShape = ModelInputShape,
                     PostprocessorVersion = StitchPostprocessor.Version,
+                    PostprocessorConfigHash = StitchPostprocessor.ConfigHash,
                     Confidence = confidence.ToString().ToLowerInvariant()
                 };
 
