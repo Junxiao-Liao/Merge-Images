@@ -14,8 +14,12 @@ internal static class CodingStandards
             string.Concat("[Fa", "ct]"),
             string.Concat("[The", "ory]"),
             string.Concat("[Te", "st]"),
+            string.Concat("[<Fa", "ct>]"),
+            string.Concat("[<The", "ory>]"),
+            string.Concat("[Test", "Method]"),
             string.Concat("Xu", "nit"),
-            string.Concat("NU", "nit")
+            string.Concat("NU", "nit"),
+            string.Concat("MS", "Test")
         };
         var failures = new List<string>();
         foreach (var path in EnumerateRepositoryFiles(root))
@@ -32,7 +36,7 @@ internal static class CodingStandards
             {
                 failures.Add($"{relative}: unit test project location");
             }
-            if (unitTestConstructs.Any(construct => text.Contains(construct, StringComparison.Ordinal)))
+            if (unitTestConstructs.Any(construct => text.Contains(construct, StringComparison.OrdinalIgnoreCase)))
             {
                 failures.Add($"{relative}: unit test construct");
             }
