@@ -8,5 +8,8 @@ namespace MergeImages.UI.ViewModels
         void GoBack();
         void UpdateFormat(ExportFormat format);
         Task SaveAsAsync();
+        bool HasStitchSession { get; }
+        bool CanAdjustSeams { get; }
+        bool HasUnsavedManualEdits { get; }
     }
 }

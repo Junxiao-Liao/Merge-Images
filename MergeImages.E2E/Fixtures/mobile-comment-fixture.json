@@ -1,0 +1,291 @@
+{
+  "capture_model": {
+    "bottom_chrome_kind": "opaque_floating_composer+action_counts+ios_home_indicator",
+    "bottom_chrome_px": 282,
+    "compact_navigation_px": 120,
+    "content_layout_end_px": 6500,
+    "content_page_height_px": 7000,
+    "content_viewport_heights_px": [
+      2154,
+      2244,
+      2364
+    ],
+    "coordinate_system": "physical pixels, y increases downward, crop ranges are half-open",
+    "frame_count": 3,
+    "full_navigation_px": 210,
+    "overlap_content_is_pixel_exact": true,
+    "scroll_offsets_px": [
+      0,
+      1500,
+      3050
+    ],
+    "status_bar_px": 150,
+    "top_chrome_kind": [
+      "ios_status+full_navigation",
+      "ios_status+compact_navigation",
+      "ios_status_only_navigation_hidden"
+    ],
+    "top_chrome_px": [
+      360,
+      270,
+      150
+    ]
+  },
+  "content_features": {
+    "action_icons": [
+      "heart",
+      "reply_bubble",
+      "star",
+      "share",
+      "composer_pencil"
+    ],
+    "comment_timestamps_locations_badges": true,
+    "expand_or_collapse_rows": [
+      "展开 4 条回复 · Show 4 replies",
+      "收起 12 条回复 · Collapse 12 replies"
+    ],
+    "mixed_cjk_latin_long_blocks": [
+      "long-north-window",
+      "long-quiet-rocket"
+    ],
+    "nested_reply_depths": [
+      0,
+      1,
+      2
+    ],
+    "repeated_avatar_users": [
+      "Aster Lin 林遥",
+      "momo orbit"
+    ]
+  },
+  "dimensions": {
+    "frame_height": 2796,
+    "logical_equivalent_height": 932,
+    "logical_equivalent_width": 430,
+    "reference_height": 6056,
+    "reference_width": 1290,
+    "scale_hint": 3,
+    "width": 1290
+  },
+  "files": {
+    "frames": [
+      "mobile-comment-frame-1.png",
+      "mobile-comment-frame-2.png",
+      "mobile-comment-frame-3.png"
+    ],
+    "metadata": "mobile-comment-fixture.json",
+    "reference": "mobile-comment-reference.png",
+    "sha256": {
+      "mobile-comment-frame-1.png": {
+        "bytes": 380434,
+        "sha256": "628bd0c9c91ffc9cd514d7a4af2d82aad06383fdd5d233f97da518985b3b35fc"
+      },
+      "mobile-comment-frame-2.png": {
+        "bytes": 457333,
+        "sha256": "0e25ac19462a085e6626d245b2f7870c2949896bf24f7cfda79f261835ad0aa4"
+      },
+      "mobile-comment-frame-3.png": {
+        "bytes": 388867,
+        "sha256": "ea9a18e22b87d6d42b73c7600999b33fce0cc2b958a7a87e14db8612081542aa"
+      },
+      "mobile-comment-reference.png": {
+        "bytes": 895675,
+        "sha256": "b37f994cb44a16a9687ef94eb1b1c2ca7dab715ae18044c47c3eee87790da226"
+      }
+    }
+  },
+  "fixture_id": "mobile-comment-synthetic-v1",
+  "generator": {
+    "name": "generate_mobile_comment_fixtures.py",
+    "seed": 20261201
+  },
+  "ideal_sequence_crops": [
+    {
+      "bottom_crop_px": 282,
+      "file": "mobile-comment-frame-1.png",
+      "frame_index": 0,
+      "kept_height_px": 2514,
+      "kept_output_range_y": [
+        0,
+        2514
+      ],
+      "kept_source_range_y": [
+        0,
+        2514
+      ],
+      "top_crop_px": 0
+    },
+    {
+      "bottom_crop_px": 282,
+      "file": "mobile-comment-frame-2.png",
+      "frame_index": 1,
+      "kept_height_px": 1590,
+      "kept_output_range_y": [
+        2514,
+        4104
+      ],
+      "kept_source_range_y": [
+        924,
+        2514
+      ],
+      "top_crop_px": 924
+    },
+    {
+      "bottom_crop_px": 0,
+      "file": "mobile-comment-frame-3.png",
+      "frame_index": 2,
+      "kept_height_px": 1952,
+      "kept_output_range_y": [
+        4104,
+        6056
+      ],
+      "kept_source_range_y": [
+        844,
+        2796
+      ],
+      "top_crop_px": 844
+    }
+  ],
+  "license": "CC0-1.0",
+  "long_text_boundary_checks": [
+    {
+      "body_end": 2512,
+      "body_start": 1680,
+      "key": "long-north-window",
+      "line_count": 13,
+      "seam_content_y": 2154
+    },
+    {
+      "body_end": 3859,
+      "body_start": 3155,
+      "key": "long-quiet-rocket",
+      "line_count": 11,
+      "seam_content_y": 3744
+    }
+  ],
+  "output_seams": [
+    {
+      "content_coordinate_y": 2154,
+      "first_frame_source_y_after_last_kept_row": 2514,
+      "output_y": 2514,
+      "pair_index": 0,
+      "second_frame_source_first_kept_row": 924
+    },
+    {
+      "content_coordinate_y": 3744,
+      "first_frame_source_y_after_last_kept_row": 2514,
+      "output_y": 4104,
+      "pair_index": 1,
+      "second_frame_source_first_kept_row": 844
+    }
+  ],
+  "pairs": [
+    {
+      "content_overlap_px": 654,
+      "first_bottom_chrome_norm": 0.10085837,
+      "first_bottom_crop_norm": 0.10085837,
+      "first_bottom_crop_px": 282,
+      "first_frame_index": 0,
+      "first_top_chrome_norm": 0.12875536,
+      "overlap_norm_second_content": 0.29144385,
+      "overlap_norm_second_frame": 0.23390558,
+      "overlap_ratio_of_first_content_viewport": 0.30362117,
+      "pair_index": 0,
+      "scroll_delta_px": 1500,
+      "scroll_shift_norm_second_content": 0.6684492,
+      "scroll_shift_norm_second_frame": 0.53648069,
+      "second_bottom_chrome_norm": 0.10085837,
+      "second_frame_index": 1,
+      "second_top_chrome_norm": 0.09656652,
+      "second_top_crop_norm": 0.3304721,
+      "second_top_crop_px": 924
+    },
+    {
+      "content_overlap_px": 694,
+      "first_bottom_chrome_norm": 0.10085837,
+      "first_bottom_crop_norm": 0.10085837,
+      "first_bottom_crop_px": 282,
+      "first_frame_index": 1,
+      "first_top_chrome_norm": 0.09656652,
+      "overlap_norm_second_content": 0.29357022,
+      "overlap_norm_second_frame": 0.24821173,
+      "overlap_ratio_of_first_content_viewport": 0.30926916,
+      "pair_index": 1,
+      "scroll_delta_px": 1550,
+      "scroll_shift_norm_second_content": 0.65566836,
+      "scroll_shift_norm_second_frame": 0.55436338,
+      "second_bottom_chrome_norm": 0.10085837,
+      "second_frame_index": 2,
+      "second_top_chrome_norm": 0.05364807,
+      "second_top_crop_norm": 0.3018598,
+      "second_top_crop_px": 844
+    }
+  ],
+  "procedural": true,
+  "provenance": "All avatars, artwork, names, comments, badges, and interface text are invented vector/procedural content generated for this fixture. No real screenshots, third-party images, brands, or user content are embedded.",
+  "reference_composition": {
+    "final_frame_keeps_bottom_chrome_and_home_indicator": true,
+    "first_frame_keeps_top_chrome": true,
+    "nonfinal_frames_drop_bottom_chrome": true,
+    "nonfirst_frames_crop_top_chrome_plus_duplicated_overlap": true,
+    "ranges": [
+      {
+        "frame_index": 0,
+        "output_y0": 0,
+        "output_y1": 2514,
+        "source_y0": 0,
+        "source_y1": 2514
+      },
+      {
+        "frame_index": 1,
+        "output_y0": 2514,
+        "output_y1": 4104,
+        "source_y0": 924,
+        "source_y1": 2514
+      },
+      {
+        "frame_index": 2,
+        "output_y0": 4104,
+        "output_y1": 6056,
+        "source_y0": 844,
+        "source_y1": 2796
+      }
+    ],
+    "recipe": "frame1 rows [0,2514), then frame2 rows [924,2514), then frame3 rows [844,2796)"
+  },
+  "schema_version": 1,
+  "synthetic": true,
+  "tiny_dynamic_differences": {
+    "battery_percent": [
+      82,
+      82,
+      81
+    ],
+    "composer_comment_count": [
+      "101",
+      "101",
+      "102"
+    ],
+    "composer_like_count": [
+      "2,048",
+      "2,049",
+      "2,051"
+    ],
+    "composer_star_count": [
+      "67",
+      "67",
+      "68"
+    ],
+    "composer_unread_badge": [
+      "3",
+      "4",
+      "4"
+    ],
+    "note": "Dynamic variation is confined to repeated chrome; overlapping scrollable page content remains pixel-exact so the reference is unambiguous.",
+    "status_time": [
+      "21:42",
+      "21:43",
+      "21:43"
+    ]
+  }
+}

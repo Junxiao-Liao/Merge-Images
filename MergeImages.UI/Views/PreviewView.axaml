@@ -2,19 +2,49 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MergeImages.UI.ViewModels"
              x:Class="MergeImages.UI.Views.PreviewView"
-             x:DataType="vm:PreviewViewModel">
-  <Grid RowDefinitions="* ,Auto" Margin="12">
+             x:DataType="vm:PreviewViewModel"
+             KeyDown="OnKeyDown"
+             Focusable="True">
+  <Grid RowDefinitions="*,Auto" Margin="12">
     <Border Grid.Row="0" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
-      <ScrollViewer>
-        <Image Source="{Binding MergedImageSource}" Stretch="Uniform" />
+      <ScrollViewer x:Name="PreviewScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <Grid x:Name="ImageHost">
+          <Image x:Name="PreviewImage" Source="{Binding MergedImageSource}" Stretch="Uniform" />
+          <Canvas x:Name="SeamOverlay"
+                  Background="Transparent"
+                  IsHitTestVisible="{Binding ShowSeamOverlay}"
+                  PointerPressed="OnOverlayPointerPressed"
+                  PointerMoved="OnOverlayPointerMoved"
+                  PointerReleased="OnOverlayPointerReleased"
+                  PointerCaptureLost="OnOverlayPointerCaptureLost" />
+        </Grid>
       </ScrollViewer>
     </Border>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-      <ComboBox ItemsSource="{Binding AvailableExportFormats}"
-                SelectedItem="{Binding SelectedFormat}"
-                Width="120" />
-      <Button Content="Save As" Command="{Binding SaveAsCommand}" IsEnabled="{Binding CanExport}" />
-      <Button Content="Back" Command="{Binding GoBackCommand}" />
+    <StackPanel Grid.Row="1" Spacing="6" Margin="0,12,0,0">
+      <TextBlock Text="{Binding StatusText}" Foreground="DarkOrange" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasStitchSession}">
+        <ToggleButton Content="Adjust seams"
+                      IsChecked="{Binding IsAdjustSeamsMode}"
+                      IsEnabled="{Binding CanAdjustSeams}"
+                      ToolTip.Tip="Show and drag seam positions within the overlap" />
+        <Button Content="Reset seam" Command="{Binding ResetSelectedSeamCommand}" IsVisible="{Binding IsAdjustSeamsMode}" />
+        <Button Content="Reset all" Command="{Binding ResetAllSeamsCommand}" IsVisible="{Binding IsAdjustSeamsMode}" />
+        <Button Content="Re-run analysis" Command="{Binding RerunAnalysisCommand}" />
+        <ToggleButton Content="Diagnostics" IsChecked="{Binding IsDiagnosticsVisible}" />
+        <TextBlock Text="Recomposing..." VerticalAlignment="Center" IsVisible="{Binding IsRecomposing}" />
+      </StackPanel>
+      <Border IsVisible="{Binding IsDiagnosticsVisible}" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="6">
+        <ScrollViewer MaxHeight="180">
+          <TextBlock Text="{Binding DiagnosticsText}" FontFamily="Monospace" FontSize="11" TextWrapping="NoWrap" />
+        </ScrollViewer>
+      </Border>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ComboBox ItemsSource="{Binding AvailableExportFormats}"
+                  SelectedItem="{Binding SelectedFormat}"
+                  Width="120" />
+        <Button Content="Save As" Command="{Binding SaveAsCommand}" IsEnabled="{Binding CanExport}" />
+        <Button Content="Back" Command="{Binding GoBackCommand}" />
+      </StackPanel>
     </StackPanel>
   </Grid>
 </UserControl>

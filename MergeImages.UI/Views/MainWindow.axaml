@@ -1,109 +1,218 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MergeImages.UI.ViewModels"
-    xmlns:models="using:MergeImages.UI.Models"
+        xmlns:models="using:MergeImages.UI.Models"
+        xmlns:views="using:MergeImages.UI.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
-    x:Class="MergeImages.UI.Views.MainWindow"
-    x:Name="RootWindow"
+        x:Class="MergeImages.UI.Views.MainWindow"
+        x:Name="RootWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/icon.ico"
-    Title="Merge Images"
-    DragDrop.AllowDrop="True"
-    DragDrop.DragOver="OnDragOver"
-    DragDrop.Drop="OnDrop">
+        Title="Merge Images"
+        Width="980" Height="680"
+        MinWidth="600" MinHeight="480"
+        DragDrop.AllowDrop="True"
+        DragDrop.DragOver="OnDragOver"
+        DragDrop.Drop="OnDrop"
+        DragDrop.DragLeave="OnWindowDragLeave">
 
-    <Design.DataContext>
-        <vm:MainViewModel />
-    </Design.DataContext>
+    <Window.Resources>
+        <views:FileNameConverter x:Key="FileNameConverter" />
+    </Window.Resources>
 
-    <Grid RowDefinitions="Auto,* ,Auto" ColumnDefinitions="*">
+    <Window.Styles>
+        <Style Selector="Border.image-card">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Border.image-card.drop-target">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Border.drag-handle:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        </Style>
+        <Style Selector="Rectangle.drop-zone-outline">
+            <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+            <Setter Property="Fill" Value="Transparent" />
+        </Style>
+        <Style Selector="Rectangle.drop-zone-outline.dragover">
+            <Setter Property="Stroke" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" />
+        </Style>
+    </Window.Styles>
 
-        <StackPanel Orientation="Horizontal" Margin="12" Spacing="8">
-            <Button Content="Select Images" Command="{Binding SelectImagesCommand}" />
-            <TextBlock Text="Images:" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding ImageCards.Count}" FontWeight="Bold" VerticalAlignment="Center" />
-            <Separator Width="1" Height="24" />
-            <TextBlock Text="Direction" VerticalAlignment="Center" />
-            <ComboBox ItemsSource="{Binding AvailableDirections}"
-                      SelectedItem="{Binding Direction}"
-                      Width="120" />
-            <TextBlock Text="Mode" VerticalAlignment="Center" />
-            <ComboBox ItemsSource="{Binding AvailableModes}"
-                      SelectedItem="{Binding Mode}"
-                      Width="130" />
-            <TextBlock Text="Confidence" VerticalAlignment="Center" IsVisible="{Binding IsScrollStitch}" />
-            <ComboBox ItemsSource="{Binding AvailableConfidenceLevels}"
-                      SelectedItem="{Binding ScrollStitchConfidence}"
-                      Width="100" VerticalAlignment="Center"
-                      IsVisible="{Binding IsScrollStitch}" />
-            <Button Content="Merge" Command="{Binding MergeCommand}" IsEnabled="{Binding CanMerge}" />
-        </StackPanel>
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
 
+        <Border Grid.Row="0"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="14"
+                IsEnabled="{Binding !IsMerging}">
+            <StackPanel Spacing="10">
+                <TextBlock Text="Merge options" FontWeight="SemiBold" />
+                <WrapPanel Orientation="Horizontal">
+                    <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="150">
+                        <TextBlock x:Name="DirectionLabel" Text="Direction" FontSize="12"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <ComboBox ItemsSource="{Binding AvailableDirections}"
+                                  SelectedItem="{Binding Direction}"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.LabeledBy="{Binding #DirectionLabel}"
+                                  ToolTip.Tip="Vertical stacks images top to bottom. Horizontal places them side by side." />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="150">
+                        <TextBlock x:Name="ModeLabel" Text="Mode" FontSize="12"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <ComboBox ItemsSource="{Binding AvailableModes}"
+                                  SelectedItem="{Binding SelectedMode}"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.LabeledBy="{Binding #ModeLabel}"
+                                  ToolTip.Tip="Scroll Stitch removes overlap in scrolling captures. Direct joins images exactly as they are." />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="130"
+                                IsVisible="{Binding IsScrollStitch}">
+                        <TextBlock x:Name="ConfidenceLabel" Text="Scroll Stitch confidence" FontSize="12"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <ComboBox ItemsSource="{Binding AvailableConfidenceLevels}"
+                                  SelectedItem="{Binding ScrollStitchConfidence}"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.LabeledBy="{Binding #ConfidenceLabel}"
+                                  ToolTip.Tip="High is the default and stitches the most pairs. Lower levels fall back to direct merging sooner." />
+                    </StackPanel>
+                </WrapPanel>
+                <TextBlock Text="{Binding ModeHelpText}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+            </StackPanel>
+        </Border>
 
-    <Border Grid.Row="1" Margin="12" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8"
-        DragDrop.AllowDrop="True" DragDrop.DragOver="OnDragOver" DragDrop.Drop="OnDrop">
-            <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="1" Margin="0,12,0,12">
+            <Rectangle x:Name="DropZoneOutline" Classes="drop-zone-outline" RadiusX="8" RadiusY="8"
+                       StrokeThickness="1.5" StrokeDashArray="4,3" />
+            <Grid RowDefinitions="Auto,*" Margin="12">
 
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                    <TextBlock Grid.Column="0" Text="Selected Images (Drag to reorder):" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Content="Clear" Command="{Binding ClearAllImagesCommand}"
-                            IsEnabled="{Binding !!ImageCards.Count}" />
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock Text="Images" FontWeight="SemiBold" />
+                        <TextBlock Text="Merged in the order shown. Drag the grip to reorder, or drop more images anywhere in this window."
+                                   FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                   IsVisible="{Binding !IsEmpty}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Add Images"
+                            Command="{Binding SelectImagesCommand}"
+                            Margin="8,0,0,0"
+                            AutomationProperties.Name="Add images" />
+                    <Button Grid.Column="2" Content="Clear"
+                            Command="{Binding ClearAllImagesCommand}"
+                            Margin="8,0,0,0"
+                            AutomationProperties.Name="Clear all images" />
                 </Grid>
 
+                <Grid Grid.Row="1">
+                    <StackPanel IsVisible="{Binding IsEmpty}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Spacing="10" MaxWidth="380">
+                        <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center"
+                                Background="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                            <TextBlock Text="+" FontSize="30"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        </Border>
+                        <TextBlock Text="Drop images here" FontSize="18" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Scrolling screenshots or ordinary images in PNG, JPEG, WebP, BMP, or TIFF format."
+                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <Button Content="Browse Images"
+                                Command="{Binding SelectImagesCommand}"
+                                HorizontalAlignment="Center" Margin="0,6,0,0"
+                                AutomationProperties.Name="Browse images" />
+                    </StackPanel>
 
-                <ScrollViewer Grid.Row="1">
-                    <Panel>
-
-                        <TextBlock Text="Drag and drop images here to get started"
-                                   FontSize="16" Foreground="Gray"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   IsVisible="{Binding !ImageCards.Count}" />
-
-
+                    <ScrollViewer IsVisible="{Binding !IsEmpty}" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding ImageCards}" x:Name="ImageCardsControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageCardViewModel">
-                                    <Border BorderBrush="#444" BorderThickness="1" Padding="6" Margin="4" CornerRadius="4"
-                                            x:Name="CardBorder"
+                                    <Border Classes="image-card" Padding="6" Margin="2,4"
                                             DragDrop.AllowDrop="True"
-                                            PointerPressed="OnCardPointerPressed"
                                             DragDrop.DragEnter="OnCardDragEnter"
                                             DragDrop.DragLeave="OnCardDragLeave"
                                             DragDrop.Drop="OnCardDrop">
                                         <Grid ColumnDefinitions="Auto,Auto,*,Auto">
 
-                                            <Border Grid.Column="0" Width="20" VerticalAlignment="Stretch"
-                                                    Background="Transparent" Cursor="Hand"
-                                                    ToolTip.Tip="Drag to reorder">
-                                                <TextBlock Text="⋮⋮" FontSize="16"
+                                            <Border Grid.Column="0" Classes="drag-handle" Width="30"
+                                                    VerticalAlignment="Stretch" CornerRadius="4"
+                                                    Cursor="Hand"
+                                                    ToolTip.Tip="Drag to reorder"
+                                                    AutomationProperties.Name="Drag to reorder"
+                                                    PointerPressed="OnDragHandlePointerPressed">
+                                                <TextBlock Text="⋮⋮" FontSize="14"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                           Foreground="Gray" />
+                                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                             </Border>
-                                            <Image Grid.Column="1" Source="{Binding Thumbnail}" Width="60" Height="60" Margin="4,0,8,0"/>
-                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding FilePath}" TextWrapping="Wrap" MaxWidth="350" />
-                                                <TextBlock Text="{Binding Order, StringFormat='Order: {0}'}" FontSize="11" Foreground="Gray" />
+
+                                            <Grid Grid.Column="1" Width="56" Height="56" Margin="6,0,10,0">
+                                                <Border CornerRadius="4" ClipToBounds="True"
+                                                        Background="{DynamicResource SystemControlForegroundBaseLowBrush}">
+                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <Border Width="20" Height="20" CornerRadius="10"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2"
+                                                        Background="{DynamicResource SystemControlHighlightAccentBrush}"
+                                                        ToolTip.Tip="Merge order">
+                                                    <TextBlock Text="{Binding Order}" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="White"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                            </Grid>
+
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Text="{Binding FilePath, Converter={StaticResource FileNameConverter}}"
+                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding FilePath}" FontSize="11"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding FilePath}"
+                                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                             </StackPanel>
+
                                             <Button Grid.Column="3" Content="✕" Width="32" Height="32"
+                                                    VerticalAlignment="Center"
                                                     Command="{Binding DataContext.RemoveImageCommand, ElementName=RootWindow}"
                                                     CommandParameter="{Binding Id}"
+                                                    AutomationProperties.Name="{Binding FilePath, StringFormat='Remove {0}'}"
                                                     ToolTip.Tip="Remove this image" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </Panel>
-                </ScrollViewer>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
-        </Border>
+        </Grid>
 
-
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="12" Spacing="12">
-            <TextBlock Text="Ready" />
-            <TextBlock Text="{Binding CanMerge, StringFormat=Can Merge: {0}}" />
-        </StackPanel>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <ProgressBar Width="140" IsIndeterminate="True"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding IsMerging}"
+                             AutomationProperties.Name="Merge in progress" />
+                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                <TextBlock Text="{Binding MergeError}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           IsVisible="{Binding HasMergeError}"
+                           Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="accent"
+                    Content="{Binding MergeButtonText}"
+                    Command="{Binding MergeCommand}"
+                    MinWidth="150" MinHeight="38"
+                    FontWeight="SemiBold" Padding="20,0"
+                    AutomationProperties.Name="Merge images" />
+        </Grid>
     </Grid>
 </Window>

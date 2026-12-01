@@ -5,13 +5,24 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MergeImages.UI.Models;
 using MergeImages.UI.Services;
 
 namespace MergeImages.UI.ViewModels
 {
+    public sealed record MergeModeOption(MergeMode Mode, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
     public partial class MainViewModel : ViewModelBase, IMainViewModel
     {
+        private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"
+        };
+
         private readonly IDialogService _dialogService;
         private readonly IThumbnailService _thumbnailService;
         private readonly INavigationService _navigationService;
@@ -20,13 +31,31 @@ namespace MergeImages.UI.ViewModels
         public ObservableCollection<ImageCardViewModel> ImageCards { get; } = new();
 
         [ObservableProperty]
-        private MergeOptionsViewModel _options = new(MergeDirection.Vertical, BackgroundColorChoice.Transparent);
+        private MergeOptionsViewModel _options = new(
+            MergeDirection.Vertical,
+            BackgroundColorChoice.Transparent,
+            MergeMode.ScrollStitch,
+            ScrollStitchConfidence.High);
 
+        [ObservableProperty]
+        [NotifyCanExecuteChangedFor(nameof(MergeCommand))]
+        [NotifyCanExecuteChangedFor(nameof(SelectImagesCommand))]
+        [NotifyCanExecuteChangedFor(nameof(RemoveImageCommand))]
+        [NotifyCanExecuteChangedFor(nameof(ClearAllImagesCommand))]
+        private bool _isMerging;
+
+        [ObservableProperty]
+        private string? _mergeError;
 
         public IReadOnlyList<MergeDirection> AvailableDirections { get; } = Enum.GetValues<MergeDirection>();
-        public IReadOnlyList<MergeMode> AvailableModes { get; } = Enum.GetValues<MergeMode>();
-        public IReadOnlyList<ScrollStitchConfidence> AvailableConfidenceLevels { get; } = Enum.GetValues<ScrollStitchConfidence>();
 
+        public IReadOnlyList<MergeModeOption> AvailableModes { get; } = new[]
+        {
+            new MergeModeOption(MergeMode.ScrollStitch, "Scroll Stitch"),
+            new MergeModeOption(MergeMode.Direct, "Direct")
+        };
+
+        public IReadOnlyList<ScrollStitchConfidence> AvailableConfidenceLevels { get; } = Enum.GetValues<ScrollStitchConfidence>();
 
         public MergeDirection Direction
         {
@@ -53,6 +82,20 @@ namespace MergeImages.UI.ViewModels
                     OnPropertyChanged(nameof(Mode));
                     OnPropertyChanged(nameof(Options));
                     OnPropertyChanged(nameof(IsScrollStitch));
+                    OnPropertyChanged(nameof(SelectedMode));
+                    OnPropertyChanged(nameof(ModeHelpText));
+                }
+            }
+        }
+
+        public MergeModeOption SelectedMode
+        {
+            get => AvailableModes.First(option => option.Mode == Mode);
+            set
+            {
+                if (value is not null && value.Mode != Mode)
+                {
+                    Mode = value.Mode;
                 }
             }
         }
@@ -73,7 +116,40 @@ namespace MergeImages.UI.ViewModels
 
         public bool IsScrollStitch => Mode == MergeMode.ScrollStitch;
 
-        public bool CanMerge => ImageCards.Count > 1;
+        public bool IsEmpty => ImageCards.Count == 0;
+
+        public bool HasMergeError => MergeError is not null;
+
+        public bool CanMerge => ImageCards.Count > 1 && !IsMerging;
+
+        private bool CanEditImages => !IsMerging;
+
+        private bool CanClearImages => ImageCards.Count > 0 && !IsMerging;
+
+        public string StatusText
+        {
+            get
+            {
+                if (IsMerging) return "Merging images…";
+                return ImageCards.Count switch
+                {
+                    0 => "Add at least two images to merge.",
+                    1 => "Add at least one more image to merge.",
+                    int count => $"{count} images ready to merge."
+                };
+            }
+        }
+
+        public string MergeButtonText => ImageCards.Count switch
+        {
+            0 => "Merge Images",
+            1 => "Merge 1 Image",
+            int count => $"Merge {count} Images"
+        };
+
+        public string ModeHelpText => IsScrollStitch
+            ? "Scroll Stitch detects overlap in scrolling captures and stitches them. Inputs that do not match are merged directly."
+            : "Direct mode joins images in order exactly as they are.";
 
         public MainViewModel(
             IDialogService dialogService,
@@ -87,8 +163,29 @@ namespace MergeImages.UI.ViewModels
             _coreBridge = coreBridge;
         }
 
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    public async Task SelectImagesAsync()
+        partial void OnIsMergingChanged(bool value)
+        {
+            OnPropertyChanged(nameof(CanMerge));
+            OnPropertyChanged(nameof(StatusText));
+        }
+
+        partial void OnMergeErrorChanged(string? value)
+        {
+            OnPropertyChanged(nameof(HasMergeError));
+        }
+
+        private void NotifyImageStateChanged()
+        {
+            OnPropertyChanged(nameof(CanMerge));
+            OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(MergeButtonText));
+            MergeCommand.NotifyCanExecuteChanged();
+            ClearAllImagesCommand.NotifyCanExecuteChanged();
+        }
+
+        [RelayCommand(CanExecute = nameof(CanEditImages))]
+        public async Task SelectImagesAsync()
         {
             var files = await _dialogService.ShowOpenFileDialogAsync(new Services.FileDialogOptions
             {
@@ -99,53 +196,47 @@ namespace MergeImages.UI.ViewModels
 
             if (files == null || files.Length == 0) return;
 
-            int baseOrder = ImageCards.Count;
-            int index = 0;
-            foreach (var file in files)
-            {
-                Bitmap? thumb = await _thumbnailService.GenerateThumbnailAsync(file, 200, 200);
-                ImageCards.Add(new ImageCardViewModel(Guid.NewGuid(), file, thumb, baseOrder + index));
-                index++;
-            }
-
-            OnPropertyChanged(nameof(CanMerge));
+            await AddFilesAsync(files);
         }
 
         public async Task AddImagesAsync(string[] filePaths)
         {
             if (filePaths == null || filePaths.Length == 0) return;
 
-            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"
-            };
+            await AddFilesAsync(filePaths);
+        }
 
+        private async Task AddFilesAsync(IEnumerable<string> files)
+        {
+            if (IsMerging) return;
 
             var existing = new HashSet<string>(ImageCards.Select(c => c.FilePath), StringComparer.OrdinalIgnoreCase);
 
-            var filtered = filePaths
+            var filtered = files
                 .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Where(p => allowed.Contains(System.IO.Path.GetExtension(p)))
-                .Where(p => !existing.Contains(p))
+                .Where(p => AllowedExtensions.Contains(System.IO.Path.GetExtension(p)))
+                .Where(p => existing.Add(p))
                 .ToArray();
 
             if (filtered.Length == 0) return;
 
-            int baseOrder = ImageCards.Count;
-            int index = 0;
+            int order = ImageCards.Count + 1;
             foreach (var file in filtered)
             {
                 Bitmap? thumb = await _thumbnailService.GenerateThumbnailAsync(file, 200, 200);
-                ImageCards.Add(new ImageCardViewModel(Guid.NewGuid(), file, thumb, baseOrder + index));
-                index++;
+                ImageCards.Add(new ImageCardViewModel(Guid.NewGuid(), file, thumb, order));
+                order++;
             }
 
-            OnPropertyChanged(nameof(CanMerge));
+            MergeError = null;
+            NotifyImageStateChanged();
         }
 
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
-    public void RemoveImage(Guid id)
+        [RelayCommand(CanExecute = nameof(CanEditImages))]
+        public void RemoveImage(Guid id)
         {
+            if (IsMerging) return;
+
             var item = ImageCards.FirstOrDefault(x => x.Id == id);
             if (item is not null)
             {
@@ -154,17 +245,21 @@ namespace MergeImages.UI.ViewModels
                 for (int i = 0; i < ImageCards.Count; i++)
                 {
                     var ic = ImageCards[i];
-                    ImageCards[i] = ic with { Order = i };
+                    ImageCards[i] = ic with { Order = i + 1 };
                 }
-                OnPropertyChanged(nameof(CanMerge));
+                MergeError = null;
+                NotifyImageStateChanged();
             }
         }
 
-        [CommunityToolkit.Mvvm.Input.RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanClearImages))]
         public void ClearAllImages()
         {
+            if (!CanClearImages) return;
+
             ImageCards.Clear();
-            OnPropertyChanged(nameof(CanMerge));
+            MergeError = null;
+            NotifyImageStateChanged();
         }
 
         public void UpdateMergeOptions(MergeOptionsViewModel options)
@@ -172,12 +267,16 @@ namespace MergeImages.UI.ViewModels
             Options = options;
             OnPropertyChanged(nameof(Direction));
             OnPropertyChanged(nameof(Mode));
+            OnPropertyChanged(nameof(SelectedMode));
             OnPropertyChanged(nameof(ScrollStitchConfidence));
             OnPropertyChanged(nameof(IsScrollStitch));
+            OnPropertyChanged(nameof(ModeHelpText));
         }
 
         public void ReorderImages(int oldIndex, int newIndex)
         {
+            if (IsMerging) return;
+
             if (oldIndex < 0 || oldIndex >= ImageCards.Count ||
                 newIndex < 0 || newIndex >= ImageCards.Count ||
                 oldIndex == newIndex)
@@ -191,22 +290,36 @@ namespace MergeImages.UI.ViewModels
             for (int i = 0; i < ImageCards.Count; i++)
             {
                 var ic = ImageCards[i];
-                ImageCards[i] = ic with { Order = i };
+                ImageCards[i] = ic with { Order = i + 1 };
             }
         }
 
-        [CommunityToolkit.Mvvm.Input.RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanMerge))]
         public async Task MergeAsync()
         {
             if (!CanMerge) return;
 
-            var ordered = ImageCards
-                .OrderBy(c => c.Order)
-                .Select(c => c.FilePath)
-                .ToArray();
+            IsMerging = true;
+            MergeError = null;
 
-            var merged = await _coreBridge.MergeAsync(ordered, Options);
-            _navigationService.NavigateToPreview(merged);
+            try
+            {
+                var ordered = ImageCards
+                    .OrderBy(c => c.Order)
+                    .Select(c => c.FilePath)
+                    .ToArray();
+
+                var merged = await _coreBridge.MergeAsync(ordered, Options);
+                _navigationService.NavigateToPreview(merged);
+            }
+            catch (Exception)
+            {
+                MergeError = "The merge could not be completed. Check that the image files are readable and try again.";
+            }
+            finally
+            {
+                IsMerging = false;
+            }
         }
     }
 }

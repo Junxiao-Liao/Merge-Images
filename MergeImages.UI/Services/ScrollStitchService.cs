@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -22,17 +23,19 @@ namespace MergeImages.UI.Services
         private readonly object sessionLock = new();
         private InferenceSession? session;
         private string? modelPath;
+        private string? modelHash;
 
-        public Task<PreparedScrollImages> PrepareAsync(IReadOnlyList<string> paths, bool horizontal, ScrollStitchConfidence confidence)
+        public string ModelInputShape => "first_image:1x3x384x224;second_image:1x3x384x224;geometry:1x8";
+
+        public Task<StitchSession> AnalyzeAsync(IReadOnlyList<string> paths, bool horizontal, ScrollStitchConfidence confidence, BackgroundColorChoice background)
         {
-            return Task.Run(() => Prepare(paths, horizontal, confidence));
+            return Task.Run(() => Analyze(paths, horizontal, confidence, background));
         }
 
-        private PreparedScrollImages Prepare(IReadOnlyList<string> paths, bool horizontal, ScrollStitchConfidence confidence)
+        private StitchSession Analyze(IReadOnlyList<string> paths, bool horizontal, ScrollStitchConfidence confidence, BackgroundColorChoice background)
         {
-            var tempDirectory = Path.Combine(Path.GetTempPath(), "merge-images-scrollstitch-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tempDirectory);
             var images = new List<Image<Rgba32>>();
+            var luminance = new List<FrameLuminance>();
             try
             {
                 foreach (var path in paths)
@@ -43,54 +46,101 @@ namespace MergeImages.UI.Services
                         image.Mutate(context => context.Rotate(RotateMode.Rotate90));
                     }
                     images.Add(image);
+                    luminance.Add(new FrameLuminance(image));
                 }
 
-                var topCrops = new int[images.Count];
-                var bottomCrops = new int[images.Count];
-                var threshold = ThresholdFor(confidence);
                 var onnx = CreateSession();
-                for (var index = 0; index < images.Count - 1; index++)
+                var threshold = ThresholdFor(confidence);
+                var plan = new StitchPlan
                 {
-                    var first = images[index];
-                    var second = images[index + 1];
-                    var prediction = Infer(onnx, first, second);
-                    if (prediction.Probability >= threshold && prediction.Probability >= prediction.OppositeProbability + 0.05f)
-                    {
-                        bottomCrops[index] = Math.Max(
-                            bottomCrops[index],
-                            (int)Math.Round(prediction.FirstBottomCropNorm * first.Height));
-                        topCrops[index + 1] = Math.Max(
-                            topCrops[index + 1],
-                            (int)Math.Round(prediction.SecondTopCropNorm * second.Height));
-                    }
+                    SchemaVersion = StitchPlan.CurrentSchemaVersion,
+                    Direction = horizontal ? "horizontal" : "vertical",
+                    ModelArtifactHash = modelHash ?? string.Empty,
+                    ModelVersion = modelHash != null ? "scrollstitch-fp16-" + modelHash[..12] : "unknown",
+                    ModelInputShape = ModelInputShape,
+                    PostprocessorVersion = StitchPostprocessor.Version,
+                    Confidence = confidence.ToString().ToLowerInvariant()
+                };
+
+                var sourceInfos = new List<(int width, int height)>();
+                foreach (var path in paths)
+                {
+                    using var probe = Image.Load<Rgba32>(path);
+                    sourceInfos.Add((probe.Width, probe.Height));
                 }
 
-                var outputPaths = new List<string>();
-                var anyCrop = topCrops.Any(value => value > 0) || bottomCrops.Any(value => value > 0);
                 for (var index = 0; index < images.Count; index++)
                 {
-                    if (!horizontal && !anyCrop)
+                    plan.Inputs.Add(new StitchPlanInput
                     {
-                        outputPaths.Add(paths[index]);
-                        continue;
-                    }
-
-                    var image = images[index];
-                    var top = Math.Clamp(topCrops[index], 0, image.Height - 1);
-                    var bottom = Math.Clamp(bottomCrops[index], 0, image.Height - top - 1);
-                    using var cropped = image.Clone(context =>
-                    {
-                        if (top > 0 || bottom > 0)
-                        {
-                            context.Crop(new Rectangle(0, top, image.Width, image.Height - top - bottom));
-                        }
+                        Index = index,
+                        SourcePath = paths[index],
+                        SourceWidth = sourceInfos[index].width,
+                        SourceHeight = sourceInfos[index].height,
+                        AnalysisWidth = images[index].Width,
+                        AnalysisHeight = images[index].Height
                     });
-                    var outputPath = Path.Combine(tempDirectory, index.ToString("D4") + ".png");
-                    cropped.SaveAsPng(outputPath);
-                    outputPaths.Add(outputPath);
                 }
 
-                return new PreparedScrollImages(outputPaths, tempDirectory, horizontal, images);
+                var processed = new List<PostprocessedPair>();
+                var inferences = new List<PairInference>();
+                for (var index = 0; index < images.Count - 1; index++)
+                {
+                    var inference = Infer(onnx, images[index], images[index + 1]);
+                    inferences.Add(inference);
+                    var pair = StitchPostprocessor.Process(inference, luminance[index], luminance[index + 1], threshold);
+                    processed.Add(pair);
+                }
+
+                EnforceSequenceConsistency(processed, inferences, images);
+
+                for (var index = 0; index < processed.Count; index++)
+                {
+                    var pair = processed[index];
+                    var inference = inferences[index];
+                    var firstHeight = images[index].Height;
+                    var secondHeight = images[index + 1].Height;
+                    var planPair = new StitchPlanPair
+                    {
+                        Index = index,
+                        FirstInputIndex = index,
+                        SecondInputIndex = index + 1,
+                        ForwardProbability = inference.ForwardProbability,
+                        ReverseProbability = inference.ReverseProbability,
+                        ShiftAlignmentMargin = inference.ShiftAlignmentMargin,
+                        PredictedFirstBottomCropNorm = inference.FirstBottomCropNorm,
+                        PredictedSecondTopCropNorm = inference.SecondTopCropNorm,
+                        PredictedOverlapNorm = inference.OverlapNorm,
+                        PredictedScrollShiftNorm = inference.ScrollShiftNorm,
+                        FirstTopChromeNorm = inference.FirstTopChromeNorm,
+                        FirstBottomChromeNorm = inference.FirstBottomChromeNorm,
+                        SecondTopChromeNorm = inference.SecondTopChromeNorm,
+                        SecondBottomChromeNorm = inference.SecondBottomChromeNorm,
+                        PredictedOverlapPixels = (int)Math.Round(inference.OverlapNorm * secondHeight),
+                        PredictedScrollShiftPixels = (int)Math.Round(inference.ScrollShiftNorm * secondHeight),
+                        Accepted = pair.Accepted,
+                        FallbackReason = pair.FallbackReason,
+                        RefinedScrollShift = pair.RefinedScrollShift,
+                        SeamRefinementScore = pair.RefinementScore,
+                        OverlapPixels = pair.OverlapPixels
+                    };
+                    if (pair.Accepted)
+                    {
+                        planPair.AutomaticFirstBottomCrop = pair.AutomaticFirstBottomCrop;
+                        planPair.AutomaticSecondTopCrop = pair.AutomaticSecondTopCrop;
+                        planPair.CurrentFirstBottomCrop = pair.AutomaticFirstBottomCrop;
+                        planPair.CurrentSecondTopCrop = pair.AutomaticSecondTopCrop;
+                        var seamAutomatic = firstHeight - pair.AutomaticFirstBottomCrop;
+                        planPair.SeamOffset = 0;
+                        planPair.SeamMinOffset = pair.SeamMin - seamAutomatic;
+                        planPair.SeamMaxOffset = pair.SeamMax - seamAutomatic;
+                    }
+                    plan.Pairs.Add(planPair);
+                }
+
+                var sessionResult = new StitchSession(paths, horizontal, confidence, background, images, plan, this);
+                sessionResult.RecomputePlanGeometry();
+                return sessionResult;
             }
             catch
             {
@@ -98,16 +148,53 @@ namespace MergeImages.UI.Services
                 {
                     image.Dispose();
                 }
-                if (Directory.Exists(tempDirectory))
-                {
-                    Directory.Delete(tempDirectory, true);
-                }
                 throw;
             }
         }
 
+        private static void EnforceSequenceConsistency(List<PostprocessedPair> pairs, List<PairInference> inferences, List<Image<Rgba32>> images)
+        {
+            for (var pass = 0; pass < pairs.Count; pass++)
+            {
+                var violation = false;
+                for (var frame = 0; frame < images.Count; frame++)
+                {
+                    var topCrop = frame > 0 && pairs[frame - 1].Accepted ? pairs[frame - 1].AutomaticSecondTopCrop : 0;
+                    var bottomCrop = frame < pairs.Count && pairs[frame].Accepted ? pairs[frame].AutomaticFirstBottomCrop : 0;
+                    if (topCrop + bottomCrop >= images[frame].Height - 8)
+                    {
+                        violation = true;
+                        var victim = -1;
+                        if (frame > 0 && frame < pairs.Count && pairs[frame - 1].Accepted && pairs[frame].Accepted)
+                        {
+                            victim = inferences[frame - 1].ForwardProbability <= inferences[frame].ForwardProbability ? frame - 1 : frame;
+                        }
+                        else if (frame > 0 && pairs[frame - 1].Accepted)
+                        {
+                            victim = frame - 1;
+                        }
+                        else if (frame < pairs.Count && pairs[frame].Accepted)
+                        {
+                            victim = frame;
+                        }
+                        if (victim >= 0)
+                        {
+                            var rejected = StitchPostprocessor.Reject(inferences[victim], "sequence-inconsistent");
+                            rejected.RefinedScrollShift = pairs[victim].RefinedScrollShift;
+                            rejected.RefinementScore = pairs[victim].RefinementScore;
+                            pairs[victim] = rejected;
+                        }
+                        break;
+                    }
+                }
+                if (!violation)
+                {
+                    return;
+                }
+            }
+        }
 
-        private static float ThresholdFor(ScrollStitchConfidence confidence)
+        public static float ThresholdFor(ScrollStitchConfidence confidence)
         {
             return confidence switch
             {
@@ -129,16 +216,18 @@ namespace MergeImages.UI.Services
                 modelPath = Path.Combine(Path.GetTempPath(), "scrollstitch-fp16-" + Guid.NewGuid().ToString("N") + ".onnx");
                 using var input = Assembly.GetExecutingAssembly().GetManifestResourceStream("MergeImages.UI.scrollstitch-fp16.onnx")
                     ?? throw new InvalidOperationException("Scroll Stitch model resource is missing");
-                using (var output = File.Create(modelPath))
+                using (var memory = new MemoryStream())
                 {
-                    input.CopyTo(output);
+                    input.CopyTo(memory);
+                    modelHash = Convert.ToHexString(SHA256.HashData(memory.ToArray())).ToLowerInvariant();
+                    File.WriteAllBytes(modelPath, memory.ToArray());
                 }
                 session = new InferenceSession(modelPath);
                 return session;
             }
         }
 
-        private static Prediction Infer(InferenceSession session, Image<Rgba32> first, Image<Rgba32> second)
+        private static PairInference Infer(InferenceSession session, Image<Rgba32> first, Image<Rgba32> second)
         {
             using var firstInput = CreateTensor(first, out var firstTensor);
             using var secondInput = CreateTensor(second, out var secondTensor);
@@ -156,11 +245,20 @@ namespace MergeImages.UI.Services
             });
             var forward = forwardResults.ToDictionary(result => result.Name, result => result.AsEnumerable<float>().First());
             var reverse = reverseResults.ToDictionary(result => result.Name, result => result.AsEnumerable<float>().First());
-            return new Prediction(
-                forward.GetValueOrDefault("scroll_prob"),
-                reverse.GetValueOrDefault("scroll_prob"),
-                forward.GetValueOrDefault("first_bottom_crop_norm"),
-                forward.GetValueOrDefault("second_top_crop_norm"));
+            return new PairInference
+            {
+                ForwardProbability = forward.GetValueOrDefault("scroll_prob"),
+                ReverseProbability = reverse.GetValueOrDefault("scroll_prob"),
+                FirstBottomCropNorm = forward.GetValueOrDefault("first_bottom_crop_norm"),
+                SecondTopCropNorm = forward.GetValueOrDefault("second_top_crop_norm"),
+                OverlapNorm = forward.GetValueOrDefault("overlap_norm"),
+                ScrollShiftNorm = forward.GetValueOrDefault("scroll_shift_norm"),
+                ShiftAlignmentMargin = forward.GetValueOrDefault("shift_alignment_margin"),
+                FirstTopChromeNorm = forward.GetValueOrDefault("first_top_chrome_norm"),
+                FirstBottomChromeNorm = forward.GetValueOrDefault("first_bottom_chrome_norm"),
+                SecondTopChromeNorm = forward.GetValueOrDefault("second_top_chrome_norm"),
+                SecondBottomChromeNorm = forward.GetValueOrDefault("second_bottom_chrome_norm")
+            };
         }
 
         private static Image<Rgba32> CreateTensor(Image<Rgba32> image, out DenseTensor<float> tensor)
@@ -225,36 +323,6 @@ namespace MergeImages.UI.Services
             if (modelPath != null && File.Exists(modelPath))
             {
                 File.Delete(modelPath);
-            }
-        }
-
-        private readonly record struct Prediction(float Probability, float OppositeProbability, float FirstBottomCropNorm, float SecondTopCropNorm);
-    }
-
-    public sealed class PreparedScrollImages : IDisposable
-    {
-        public PreparedScrollImages(IReadOnlyList<string> paths, string tempDirectory, bool horizontal, List<Image<Rgba32>> images)
-        {
-            Paths = paths;
-            TempDirectory = tempDirectory;
-            Horizontal = horizontal;
-            Images = images;
-        }
-
-        public IReadOnlyList<string> Paths { get; }
-        public string TempDirectory { get; }
-        public bool Horizontal { get; }
-        private List<Image<Rgba32>> Images { get; }
-
-        public void Dispose()
-        {
-            foreach (var image in Images)
-            {
-                image.Dispose();
-            }
-            if (Directory.Exists(TempDirectory))
-            {
-                Directory.Delete(TempDirectory, true);
             }
         }
     }

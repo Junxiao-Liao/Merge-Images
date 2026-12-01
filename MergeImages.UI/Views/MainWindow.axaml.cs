@@ -1,26 +1,54 @@
 using System;
+using System.Globalization;
 using System.Linq;
-using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Data.Converters;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.VisualTree;
 using MergeImages.UI.ViewModels;
 using MergeImages.UI.Models;
 
 namespace MergeImages.UI.Views
 {
+    public sealed class FileNameConverter : IValueConverter
+    {
+        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            return value is string path ? System.IO.Path.GetFileName(path) : value;
+        }
+
+        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
     public partial class MainWindow : Window
     {
-        private const string DragDataFormat = "application/x-imagecard-index";
         private int _draggedIndex = -1;
         private Border? _lastHighlightedBorder;
+        private Rectangle? _dropZoneOutline;
 
         public MainWindow()
         {
             InitializeComponent();
+            _dropZoneOutline = this.FindControl<Rectangle>("DropZoneOutline");
+        }
+
+        private void SetDropZoneHighlighted(bool highlighted)
+        {
+            if (_dropZoneOutline is null) return;
+
+            if (highlighted)
+            {
+                if (!_dropZoneOutline.Classes.Contains("dragover"))
+                    _dropZoneOutline.Classes.Add("dragover");
+            }
+            else
+            {
+                _dropZoneOutline.Classes.Remove("dragover");
+            }
         }
 
         private void OnDragOver(object? sender, DragEventArgs e)
@@ -28,6 +56,7 @@ namespace MergeImages.UI.Views
 
             if (e.DataTransfer?.Contains(DataFormat.File) == true)
             {
+                SetDropZoneHighlighted(true);
                 e.DragEffects = DragDropEffects.Copy;
                 e.Handled = true;
                 return;
@@ -41,10 +70,18 @@ namespace MergeImages.UI.Views
             }
         }
 
+        private void OnWindowDragLeave(object? sender, DragEventArgs e)
+        {
+            SetDropZoneHighlighted(false);
+        }
+
         private async void OnDrop(object? sender, DragEventArgs e)
         {
+            SetDropZoneHighlighted(false);
+
             if (e.DataTransfer?.Contains(DataFormat.File) != true) return;
 
+            e.Handled = true;
 
 #pragma warning disable CS0618
             var storageItems = e.Data.GetFiles() ?? System.Array.Empty<Avalonia.Platform.Storage.IStorageItem>();
@@ -63,23 +100,38 @@ namespace MergeImages.UI.Views
             }
         }
 
-        private void OnCardPointerPressed(object? sender, PointerPressedEventArgs e)
+        private async void OnDragHandlePointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            if (sender is not Border border) return;
-            if (border.DataContext is not ImageCardViewModel card) return;
+            if (sender is not Border handle) return;
+            if (handle.DataContext is not ImageCardViewModel card) return;
             if (DataContext is not MainViewModel vm) return;
+            if (vm.IsMerging) return;
 
+            var index = vm.ImageCards.IndexOf(card);
+            if (index < 0) return;
 
-            var point = e.GetPosition(border);
-            if (point.X > 30) return;
-
-            _draggedIndex = vm.ImageCards.IndexOf(card);
-            if (_draggedIndex < 0) return;
-
-
-            var data = new DataTransfer();
-            _ = DragDrop.DoDragDropAsync(e, data, DragDropEffects.Move);
+            _draggedIndex = index;
             e.Handled = true;
+
+            try
+            {
+                var data = new DataTransfer();
+                await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Move);
+            }
+            finally
+            {
+                _draggedIndex = -1;
+                ClearCardHighlight();
+            }
+        }
+
+        private void ClearCardHighlight()
+        {
+            if (_lastHighlightedBorder is not null)
+            {
+                _lastHighlightedBorder.Classes.Remove("drop-target");
+                _lastHighlightedBorder = null;
+            }
         }
 
         private void OnCardDragEnter(object? sender, DragEventArgs e)
@@ -88,8 +140,8 @@ namespace MergeImages.UI.Views
             if (_draggedIndex < 0) return;
 
 
-            border.BorderBrush = Brushes.DodgerBlue;
-            border.BorderThickness = new Thickness(2);
+            if (!border.Classes.Contains("drop-target"))
+                border.Classes.Add("drop-target");
             _lastHighlightedBorder = border;
 
             e.DragEffects = DragDropEffects.Move;
@@ -102,8 +154,7 @@ namespace MergeImages.UI.Views
             if (_draggedIndex < 0) return;
 
 
-            border.BorderBrush = new SolidColorBrush(Color.Parse("#444"));
-            border.BorderThickness = new Thickness(1);
+            border.Classes.Remove("drop-target");
 
             if (_lastHighlightedBorder == border)
                 _lastHighlightedBorder = null;
@@ -125,8 +176,7 @@ namespace MergeImages.UI.Views
             vm.ReorderImages(_draggedIndex, targetIndex);
 
 
-            border.BorderBrush = new SolidColorBrush(Color.Parse("#444"));
-            border.BorderThickness = new Thickness(1);
+            border.Classes.Remove("drop-target");
             _lastHighlightedBorder = null;
             _draggedIndex = -1;
 

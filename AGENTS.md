@@ -24,6 +24,16 @@
 - Scroll Stitch confidence is exposed as Low, Medium, and High. High is the default and is the most aggressive level.
 - Output is PNG.
 
+## Scroll Stitch architecture
+
+- `MergeImages.UI/Services/ScrollStitchService.cs` runs ONNX pair inference and builds a stitch plan.
+- `MergeImages.UI/Services/StitchPostprocessor.cs` is the versioned classical postprocessor: zero-shift repeated-chrome guard, native-pixel seam refinement, low-energy cut placement, and sequence consistency enforcement.
+- `MergeImages.UI/Services/StitchPlan.cs` is the diagnostic stitch-plan schema; keep it conceptually aligned with the web contract.
+- `MergeImages.UI/Services/StitchSession.cs` owns composition from original inputs plus the current crop plan, seam adjustment, and reset behavior.
+- `MergeImages.UI/Services/CoreBridge.cs` exposes `MergeDetailedAsync` returning output bytes plus the stitch session, and publishes sessions through `StitchSessionRegistry` for the preview to adopt.
+- Manual seam editing operates on the stitch plan, never on flattened bitmaps. Vertical seam editing is supported in the preview; horizontal seam editing is disabled until rotation mapping is E2E-covered.
+- Fallback pairs must remain exact direct concatenation, byte-identical to Direct mode.
+
 ## Verification
 
 ```bash

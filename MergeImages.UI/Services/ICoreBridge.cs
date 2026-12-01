@@ -10,6 +10,7 @@ namespace MergeImages.UI.Services
     {
         Task<Bitmap> MergeAsync(IReadOnlyList<string> orderedImagePaths, MergeOptionsViewModel options);
         Task<byte[]> MergeBytesAsync(IReadOnlyList<string> orderedImagePaths, MergeOptionsViewModel options);
+        Task<MergeOutput> MergeDetailedAsync(IReadOnlyList<string> orderedImagePaths, MergeOptionsViewModel options);
         Task<bool> ExportAsync(Bitmap image, ExportFormat format, string outputPath);
     }
 }
