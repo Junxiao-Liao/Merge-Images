@@ -1,6 +1,8 @@
 using MergeImages.UI.Models;
 using MergeImages.UI.Services;
 
+CodingStandards.Run();
+
 var fixtureRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Fixtures"));
 var red = Path.Combine(fixtureRoot, "red.png");
 var blue = Path.Combine(fixtureRoot, "blue.png");
@@ -32,7 +34,7 @@ if (PngWidth(horizontalBytes) != 20 || PngHeight(horizontalBytes) != 10)
 
 var scrollBytes = await bridge.MergeBytesAsync(
     new[] { scrollFirst, scrollSecond },
-    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch, 35));
+    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch));
 if (PngWidth(scrollBytes) != 375 || Math.Abs(PngHeight(scrollBytes) - 1291) > 100)
 {
     throw new InvalidOperationException($"Unexpected Scroll Stitch dimensions: {PngWidth(scrollBytes)}x{PngHeight(scrollBytes)}");
@@ -40,7 +42,7 @@ if (PngWidth(scrollBytes) != 375 || Math.Abs(PngHeight(scrollBytes) - 1291) > 10
 
 var horizontalScrollBytes = await bridge.MergeBytesAsync(
     new[] { horizontalScrollFirst, horizontalScrollSecond },
-    new MergeOptionsViewModel(MergeDirection.Horizontal, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch, 35));
+    new MergeOptionsViewModel(MergeDirection.Horizontal, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch));
 if (Math.Abs(PngWidth(horizontalScrollBytes) - 1291) > 100 || PngHeight(horizontalScrollBytes) != 375)
 {
     throw new InvalidOperationException($"Unexpected horizontal Scroll Stitch dimensions: {PngWidth(horizontalScrollBytes)}x{PngHeight(horizontalScrollBytes)}");
@@ -48,7 +50,7 @@ if (Math.Abs(PngWidth(horizontalScrollBytes) - 1291) > 100 || PngHeight(horizont
 
 var reversedScrollBytes = await bridge.MergeBytesAsync(
     new[] { scrollSecond, scrollFirst },
-    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch, 35));
+    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch));
 if (PngWidth(reversedScrollBytes) != 375 || PngHeight(reversedScrollBytes) != 1596)
 {
     throw new InvalidOperationException($"Reversed scroll inputs were not preserved by direct fallback: {PngWidth(reversedScrollBytes)}x{PngHeight(reversedScrollBytes)}");
@@ -56,7 +58,7 @@ if (PngWidth(reversedScrollBytes) != 375 || PngHeight(reversedScrollBytes) != 15
 
 var fallbackBytes = await bridge.MergeBytesAsync(
     new[] { red, blue },
-    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch, 35));
+    new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch));
 if (PngWidth(fallbackBytes) != 10 || PngHeight(fallbackBytes) != 20)
 {
     throw new InvalidOperationException("Unrelated inputs were not preserved by direct fallback");

@@ -42,7 +42,7 @@ namespace MergeImages.UI.Services
                     using var prepared = await scrollStitchService.PrepareAsync(
                         orderedImagePaths,
                         options.Direction == MergeDirection.Horizontal,
-                        options.ScrollStitchSensitivity);
+                        options.ScrollStitchConfidence);
                     var stitchedBytes = MergeBytes(prepared.Paths, options, true);
                     return prepared.Horizontal
                         ? ScrollStitchService.RotateOutputCounterClockwise(stitchedBytes)

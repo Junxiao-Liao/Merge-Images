@@ -33,12 +33,19 @@ namespace MergeImages.UI.Models
         Black
     }
 
+    public enum ScrollStitchConfidence
+    {
+        Low,
+        Medium,
+        High
+    }
+
 
     public record MergeOptionsViewModel(
         MergeDirection Direction,
         BackgroundColorChoice Background,
         MergeMode Mode = MergeMode.Direct,
-        int ScrollStitchSensitivity = 35
+        ScrollStitchConfidence ScrollStitchConfidence = ScrollStitchConfidence.High
     );
 
 

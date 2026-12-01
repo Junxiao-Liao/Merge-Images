@@ -25,6 +25,7 @@ namespace MergeImages.UI.ViewModels
 
         public IReadOnlyList<MergeDirection> AvailableDirections { get; } = Enum.GetValues<MergeDirection>();
         public IReadOnlyList<MergeMode> AvailableModes { get; } = Enum.GetValues<MergeMode>();
+        public IReadOnlyList<ScrollStitchConfidence> AvailableConfidenceLevels { get; } = Enum.GetValues<ScrollStitchConfidence>();
 
 
         public MergeDirection Direction
@@ -56,16 +57,15 @@ namespace MergeImages.UI.ViewModels
             }
         }
 
-        public int ScrollStitchSensitivity
+        public ScrollStitchConfidence ScrollStitchConfidence
         {
-            get => Options.ScrollStitchSensitivity;
+            get => Options.ScrollStitchConfidence;
             set
             {
-                var clamped = Math.Clamp(value, 0, 100);
-                if (Options.ScrollStitchSensitivity != clamped)
+                if (Options.ScrollStitchConfidence != value)
                 {
-                    Options = Options with { ScrollStitchSensitivity = clamped };
-                    OnPropertyChanged(nameof(ScrollStitchSensitivity));
+                    Options = Options with { ScrollStitchConfidence = value };
+                    OnPropertyChanged(nameof(ScrollStitchConfidence));
                     OnPropertyChanged(nameof(Options));
                 }
             }
@@ -172,7 +172,7 @@ namespace MergeImages.UI.ViewModels
             Options = options;
             OnPropertyChanged(nameof(Direction));
             OnPropertyChanged(nameof(Mode));
-            OnPropertyChanged(nameof(ScrollStitchSensitivity));
+            OnPropertyChanged(nameof(ScrollStitchConfidence));
             OnPropertyChanged(nameof(IsScrollStitch));
         }
 

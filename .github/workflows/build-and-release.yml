@@ -37,9 +37,6 @@ jobs:
       - name: Build solution
         run: dotnet build --configuration ${{ env.CONFIGURATION }} --no-restore
 
-      - name: Coding standards
-        run: python3 tools/check_standards.py
-
       - name: Run desktop E2E
         run: dotnet run --project MergeImages.E2E/MergeImages.E2E.csproj --configuration ${{ env.CONFIGURATION }} --no-build
 

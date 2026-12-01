@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+using MergeImages.UI.Models;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -22,12 +23,12 @@ namespace MergeImages.UI.Services
         private InferenceSession? session;
         private string? modelPath;
 
-        public Task<PreparedScrollImages> PrepareAsync(IReadOnlyList<string> paths, bool horizontal, int sensitivity)
+        public Task<PreparedScrollImages> PrepareAsync(IReadOnlyList<string> paths, bool horizontal, ScrollStitchConfidence confidence)
         {
-            return Task.Run(() => Prepare(paths, horizontal, sensitivity));
+            return Task.Run(() => Prepare(paths, horizontal, confidence));
         }
 
-        private PreparedScrollImages Prepare(IReadOnlyList<string> paths, bool horizontal, int sensitivity)
+        private PreparedScrollImages Prepare(IReadOnlyList<string> paths, bool horizontal, ScrollStitchConfidence confidence)
         {
             var tempDirectory = Path.Combine(Path.GetTempPath(), "merge-images-scrollstitch-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDirectory);
@@ -46,7 +47,7 @@ namespace MergeImages.UI.Services
 
                 var topCrops = new int[images.Count];
                 var bottomCrops = new int[images.Count];
-                var threshold = 0.85f - Math.Clamp(sensitivity, 0, 100) / 100f * 0.65f;
+                var threshold = ThresholdFor(confidence);
                 var onnx = CreateSession();
                 for (var index = 0; index < images.Count - 1; index++)
                 {
@@ -103,6 +104,17 @@ namespace MergeImages.UI.Services
                 }
                 throw;
             }
+        }
+
+
+        private static float ThresholdFor(ScrollStitchConfidence confidence)
+        {
+            return confidence switch
+            {
+                ScrollStitchConfidence.Low => 0.85f,
+                ScrollStitchConfidence.Medium => 0.55f,
+                _ => 0.2f
+            };
         }
 
         private InferenceSession CreateSession()

@@ -34,8 +34,10 @@
                       SelectedItem="{Binding Mode}"
                       Width="130" />
             <TextBlock Text="Confidence" VerticalAlignment="Center" IsVisible="{Binding IsScrollStitch}" />
-            <Slider Minimum="0" Maximum="100" Width="100" VerticalAlignment="Center"
-                    Value="{Binding ScrollStitchSensitivity}" IsVisible="{Binding IsScrollStitch}" />
+            <ComboBox ItemsSource="{Binding AvailableConfidenceLevels}"
+                      SelectedItem="{Binding ScrollStitchConfidence}"
+                      Width="100" VerticalAlignment="Center"
+                      IsVisible="{Binding IsScrollStitch}" />
             <Button Content="Merge" Command="{Binding MergeCommand}" IsEnabled="{Binding CanMerge}" />
         </StackPanel>
 
