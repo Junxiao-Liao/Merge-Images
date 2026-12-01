@@ -195,7 +195,7 @@ var synthSession = synthDetailed.Session ?? throw new InvalidOperationException(
 var synthPlan = synthSession.Plan;
 if (synthPlan.Pairs.Count != 2 || synthPlan.Pairs.Any(pair => !pair.Accepted))
 {
-    throw new InvalidOperationException("Synthetic three-frame sequence should produce two accepted pairs");
+    throw new InvalidOperationException($"Synthetic three-frame sequence should produce two accepted pairs: {string.Join('|', synthPlan.Pairs.Select(pair => $"{pair.Index}:{pair.FallbackReason}:rs{pair.RefinedScrollShift}:ps{pair.PredictedScrollShiftPixels}:po{pair.PredictedOverlapPixels}:bc{pair.PredictedFirstBottomCropNorm:F3},{pair.FirstBottomChromeNorm:F3}:tc{pair.PredictedSecondTopCropNorm:F3},{pair.SecondTopChromeNorm:F3}:ac{pair.AlignmentCost:F3}:gc{pair.GradientCorrelation:F3}:pm{pair.PeakMargin:F3}:fe{pair.FeatureEnergy:F3}:fp{pair.ForwardProbability:F3}"))}");
 }
 if (PngWidth(synthDetailed.Bytes) != 390 || PngHeight(synthDetailed.Bytes) != 1800)
 {
@@ -487,9 +487,32 @@ public static class SyntheticScrollFixture
                             }
                         }
                     }
+                    for (var x = 0; x < width; x++)
+                    {
+                        var noise = ContentNoise(x, contentY);
+                        var pixel = span[x];
+                        span[x] = new Rgba32(
+                            (byte)Math.Clamp(pixel.R + noise, 0, 255),
+                            (byte)Math.Clamp(pixel.G + noise, 0, 255),
+                            (byte)Math.Clamp(pixel.B + noise, 0, 255),
+                            pixel.A);
+                    }
                 }
             });
             image.SaveAsPng(Path.Combine(directory, $"frame-{frame + 1}.png"));
+        }
+    }
+
+    private static int ContentNoise(int x, int contentY)
+    {
+        unchecked
+        {
+            var ux = (uint)x;
+            var uy = (uint)contentY;
+            var value = (ux * 374761393u + uy * 668265263u) ^ (ux * uy * 2246822519u);
+            value = (value ^ (value >> 13)) * 1274126177u;
+            value ^= value >> 16;
+            return (int)(value % 33u) - 16;
         }
     }
 }

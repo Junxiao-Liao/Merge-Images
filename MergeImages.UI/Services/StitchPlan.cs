@@ -59,6 +59,20 @@ namespace MergeImages.UI.Services
         public int SeamMinOffset { get; set; }
         public int SeamMaxOffset { get; set; }
         public int OutputBoundary { get; set; }
+        public double AlignmentCost { get; set; }
+        public double GradientCorrelation { get; set; }
+        public double PeakMargin { get; set; }
+        public double FeatureEnergy { get; set; }
+        public double ConfidenceValue { get; set; }
+        public string? ConfidenceLevel { get; set; }
+        public string[] Warnings { get; set; } = Array.Empty<string>();
+        public int CanonicalFirstY { get; set; }
+        public int CanonicalSecondY { get; set; }
+        public int ValidSecondSeamMinY { get; set; }
+        public int ValidSecondSeamMaxY { get; set; }
+        public int LowEnergyOffset { get; set; }
+        public bool FloatingChromeSuspected { get; set; }
+        public int UnrecoverableStripPixels { get; set; }
 
         public bool IsFallback => !Accepted;
     }

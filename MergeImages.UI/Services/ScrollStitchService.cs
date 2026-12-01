@@ -122,7 +122,21 @@ namespace MergeImages.UI.Services
                         FallbackReason = pair.FallbackReason,
                         RefinedScrollShift = pair.RefinedScrollShift,
                         SeamRefinementScore = pair.RefinementScore,
-                        OverlapPixels = pair.OverlapPixels
+                        OverlapPixels = pair.OverlapPixels,
+                        AlignmentCost = pair.AlignmentCost,
+                        GradientCorrelation = pair.GradientCorrelation,
+                        PeakMargin = pair.PeakMargin,
+                        FeatureEnergy = pair.FeatureEnergy,
+                        ConfidenceValue = pair.ConfidenceValue,
+                        ConfidenceLevel = pair.ConfidenceLevel,
+                        Warnings = pair.Warnings.ToArray(),
+                        CanonicalFirstY = pair.CanonicalFirstY,
+                        CanonicalSecondY = pair.CanonicalSecondY,
+                        ValidSecondSeamMinY = pair.ValidSecondSeamMinY,
+                        ValidSecondSeamMaxY = pair.ValidSecondSeamMaxY,
+                        LowEnergyOffset = pair.LowEnergyOffset,
+                        FloatingChromeSuspected = pair.FloatingChromeSuspected,
+                        UnrecoverableStripPixels = pair.UnrecoverableStripPixels
                     };
                     if (pair.Accepted)
                     {
@@ -154,6 +168,20 @@ namespace MergeImages.UI.Services
 
         private static void EnforceSequenceConsistency(List<PostprocessedPair> pairs, List<PairInference> inferences, List<Image<Rgba32>> images)
         {
+            for (var index = 0; index < pairs.Count; index++)
+            {
+                var pair = pairs[index];
+                if (!pair.Accepted)
+                {
+                    continue;
+                }
+                if (pair.RefinedScrollShift < StitchPostprocessor.MinForwardShiftPixels ||
+                    pair.OverlapPixels < StitchPostprocessor.MinOverlapRows ||
+                    pair.RefinedScrollShift >= images[index + 1].Height)
+                {
+                    pairs[index] = RejectForSequence(inferences[index], pair, "sequence shift inconsistency");
+                }
+            }
             for (var pass = 0; pass < pairs.Count; pass++)
             {
                 var violation = false;
@@ -161,37 +189,64 @@ namespace MergeImages.UI.Services
                 {
                     var topCrop = frame > 0 && pairs[frame - 1].Accepted ? pairs[frame - 1].AutomaticSecondTopCrop : 0;
                     var bottomCrop = frame < pairs.Count && pairs[frame].Accepted ? pairs[frame].AutomaticFirstBottomCrop : 0;
-                    if (topCrop + bottomCrop >= images[frame].Height - 8)
+                    if (topCrop + bottomCrop < images[frame].Height - 8)
                     {
-                        violation = true;
-                        var victim = -1;
-                        if (frame > 0 && frame < pairs.Count && pairs[frame - 1].Accepted && pairs[frame].Accepted)
-                        {
-                            victim = inferences[frame - 1].ForwardProbability <= inferences[frame].ForwardProbability ? frame - 1 : frame;
-                        }
-                        else if (frame > 0 && pairs[frame - 1].Accepted)
-                        {
-                            victim = frame - 1;
-                        }
-                        else if (frame < pairs.Count && pairs[frame].Accepted)
-                        {
-                            victim = frame;
-                        }
-                        if (victim >= 0)
-                        {
-                            var rejected = StitchPostprocessor.Reject(inferences[victim], "sequence-inconsistent");
-                            rejected.RefinedScrollShift = pairs[victim].RefinedScrollShift;
-                            rejected.RefinementScore = pairs[victim].RefinementScore;
-                            pairs[victim] = rejected;
-                        }
+                        continue;
+                    }
+                    violation = true;
+                    var candidates = new List<int>();
+                    if (frame > 0 && pairs[frame - 1].Accepted)
+                    {
+                        candidates.Add(frame - 1);
+                    }
+                    if (frame < pairs.Count && pairs[frame].Accepted)
+                    {
+                        candidates.Add(frame);
+                    }
+                    if (candidates.Count == 0)
+                    {
                         break;
                     }
+                    var victim = candidates
+                        .OrderBy(index => inferences[index].ForwardProbability)
+                        .ThenBy(index => index)
+                        .First();
+                    pairs[victim] = RejectForSequence(inferences[victim], pairs[victim], "sequence crop inconsistency");
+                    break;
                 }
                 if (!violation)
                 {
                     return;
                 }
             }
+        }
+
+        private static PostprocessedPair RejectForSequence(PairInference inference, PostprocessedPair source, string reason)
+        {
+            var rejected = StitchPostprocessor.Reject(inference, reason);
+            rejected.RefinedScrollShift = source.RefinedScrollShift;
+            rejected.RefinementScore = source.RefinementScore;
+            rejected.BottomChromeFirst = source.BottomChromeFirst;
+            rejected.TopChromeSecond = source.TopChromeSecond;
+            rejected.OverlapPixels = source.OverlapPixels;
+            rejected.SeamAutomatic = source.SeamAutomatic;
+            rejected.SeamMin = source.SeamMin;
+            rejected.SeamMax = source.SeamMax;
+            rejected.AlignmentCost = source.AlignmentCost;
+            rejected.GradientCorrelation = source.GradientCorrelation;
+            rejected.PeakMargin = source.PeakMargin;
+            rejected.FeatureEnergy = source.FeatureEnergy;
+            rejected.ConfidenceValue = source.ConfidenceValue;
+            rejected.ConfidenceLevel = source.ConfidenceLevel;
+            rejected.Warnings = source.Warnings.ToArray();
+            rejected.CanonicalFirstY = source.CanonicalFirstY;
+            rejected.CanonicalSecondY = source.CanonicalSecondY;
+            rejected.ValidSecondSeamMinY = source.ValidSecondSeamMinY;
+            rejected.ValidSecondSeamMaxY = source.ValidSecondSeamMaxY;
+            rejected.LowEnergyOffset = source.LowEnergyOffset;
+            rejected.FloatingChromeSuspected = source.FloatingChromeSuspected;
+            rejected.UnrecoverableStripPixels = source.UnrecoverableStripPixels;
+            return rejected;
         }
 
         public static float ThresholdFor(ScrollStitchConfidence confidence)
