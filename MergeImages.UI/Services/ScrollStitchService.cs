@@ -14,8 +14,8 @@ namespace MergeImages.UI.Services
 {
     public sealed class ScrollStitchService : IDisposable
     {
-        private const int InputWidth = 192;
-        private const int InputHeight = 256;
+        private const int InputWidth = 224;
+        private const int InputHeight = 384;
         private static readonly float[] Mean = { 0.485f, 0.456f, 0.406f };
         private static readonly float[] Std = { 0.229f, 0.224f, 0.225f };
         private readonly object sessionLock = new();
@@ -46,14 +46,14 @@ namespace MergeImages.UI.Services
 
                 var topCrops = new int[images.Count];
                 var bottomCrops = new int[images.Count];
-                var threshold = 0.95f - Math.Clamp(sensitivity, 0, 100) / 100f * 0.5f;
+                var threshold = 0.85f - Math.Clamp(sensitivity, 0, 100) / 100f * 0.65f;
                 var onnx = CreateSession();
                 for (var index = 0; index < images.Count - 1; index++)
                 {
                     var first = images[index];
                     var second = images[index + 1];
                     var prediction = Infer(onnx, first, second);
-                    if (prediction.Probability >= threshold)
+                    if (prediction.Probability >= threshold && prediction.Probability >= prediction.OppositeProbability + 0.05f)
                     {
                         bottomCrops[index] = Math.Max(
                             bottomCrops[index],
@@ -130,23 +130,30 @@ namespace MergeImages.UI.Services
         {
             using var firstInput = CreateTensor(first, out var firstTensor);
             using var secondInput = CreateTensor(second, out var secondTensor);
-            var inputs = new List<NamedOnnxValue>
+            using var forwardResults = session.Run(new List<NamedOnnxValue>
             {
                 NamedOnnxValue.CreateFromTensor("first_image", firstTensor),
                 NamedOnnxValue.CreateFromTensor("second_image", secondTensor),
                 NamedOnnxValue.CreateFromTensor("geometry", GeometryTensor(first.Width, first.Height, second.Width, second.Height))
-            };
-            using var results = session.Run(inputs);
-            var values = results.ToDictionary(result => result.Name, result => result.AsEnumerable<float>().First());
+            });
+            using var reverseResults = session.Run(new List<NamedOnnxValue>
+            {
+                NamedOnnxValue.CreateFromTensor("first_image", secondTensor),
+                NamedOnnxValue.CreateFromTensor("second_image", firstTensor),
+                NamedOnnxValue.CreateFromTensor("geometry", GeometryTensor(second.Width, second.Height, first.Width, first.Height))
+            });
+            var forward = forwardResults.ToDictionary(result => result.Name, result => result.AsEnumerable<float>().First());
+            var reverse = reverseResults.ToDictionary(result => result.Name, result => result.AsEnumerable<float>().First());
             return new Prediction(
-                values.GetValueOrDefault("scroll_prob"),
-                values.GetValueOrDefault("first_bottom_crop_norm"),
-                values.GetValueOrDefault("second_top_crop_norm"));
+                forward.GetValueOrDefault("scroll_prob"),
+                reverse.GetValueOrDefault("scroll_prob"),
+                forward.GetValueOrDefault("first_bottom_crop_norm"),
+                forward.GetValueOrDefault("second_top_crop_norm"));
         }
 
         private static Image<Rgba32> CreateTensor(Image<Rgba32> image, out DenseTensor<float> tensor)
         {
-            var resized = image.Clone(context => context.Resize(InputWidth, InputHeight));
+            var resized = image.Clone(context => context.Resize(InputWidth, InputHeight, KnownResamplers.Triangle));
             var data = new float[3 * InputHeight * InputWidth];
             resized.ProcessPixelRows(accessor =>
             {
@@ -209,7 +216,7 @@ namespace MergeImages.UI.Services
             }
         }
 
-        private readonly record struct Prediction(float Probability, float FirstBottomCropNorm, float SecondTopCropNorm);
+        private readonly record struct Prediction(float Probability, float OppositeProbability, float FirstBottomCropNorm, float SecondTopCropNorm);
     }
 
     public sealed class PreparedScrollImages : IDisposable
