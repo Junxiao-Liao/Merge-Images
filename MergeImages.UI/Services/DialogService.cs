@@ -10,13 +10,20 @@ namespace MergeImages.UI.Services
 {
     public class DialogService : IDialogService
     {
+        private readonly LocalizationService _localization;
+
+        public DialogService(LocalizationService localization)
+        {
+            _localization = localization;
+        }
+
         public async Task<string[]?> ShowOpenFileDialogAsync(FileDialogOptions options)
         {
             var window = GetTopLevel();
             if (window is null)
                 return null;
 
-            var fileTypes = BuildFileTypes(options.Filters, "Images");
+            var fileTypes = BuildFileTypes(options.Filters, _localization.Catalog.ImageFilesName);
             var result = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = options.Title,
@@ -39,7 +46,7 @@ namespace MergeImages.UI.Services
             if (window is null)
                 return null;
 
-            var fileTypes = BuildFileTypes(options.Filters, "Image");
+            var fileTypes = BuildFileTypes(options.Filters, _localization.Catalog.ImageFileName);
             var result = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = options.Title,

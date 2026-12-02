@@ -7,18 +7,25 @@ namespace MergeImages.UI.Services
 {
     public class NavigationService : INavigationService
     {
+        private readonly LocalizationService _localization;
         private Window? _previewWindow;
+
+        public NavigationService(LocalizationService localization)
+        {
+            _localization = localization;
+        }
 
         public void NavigateToPreview(Bitmap mergedImage)
         {
+            var viewModel = new PreviewViewModel(mergedImage, this, new DialogService(_localization), new CoreBridge(), _localization);
             var previewView = new Views.PreviewView
             {
-                DataContext = new PreviewViewModel(mergedImage, this, new DialogService(), new CoreBridge())
+                DataContext = viewModel
             };
 
             _previewWindow = new Window
             {
-                Title = "Preview",
+                Title = _localization.Catalog.PreviewTitle,
                 Width = 900,
                 Height = 700,
                 Content = previewView

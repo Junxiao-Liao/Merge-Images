@@ -17,6 +17,26 @@ if (!File.Exists(red) || !File.Exists(blue) || !File.Exists(scrollFirst) || !Fil
     throw new FileNotFoundException("E2E fixtures are missing");
 }
 
+var englishCatalog = new LocalizationCatalog(AppLanguage.English);
+var chineseCatalog = new LocalizationCatalog(AppLanguage.ChineseSimplified);
+if (englishCatalog.MergeOptionsTitle != "Merge options" || chineseCatalog.MergeOptionsTitle != "合并选项")
+{
+    throw new InvalidOperationException("Localization catalog static strings are incorrect");
+}
+if (englishCatalog.MergeButtonText(2) != "Merge 2 Images" || chineseCatalog.MergeButtonText(2) != "合并 2 张图片")
+{
+    throw new InvalidOperationException("Localization catalog interpolation is incorrect");
+}
+if (englishCatalog.DirectionName(MergeDirection.Horizontal) != "Horizontal" || chineseCatalog.DirectionName(MergeDirection.Horizontal) != "横向")
+{
+    throw new InvalidOperationException("Localization catalog enum labels are incorrect");
+}
+if (!chineseCatalog.SeamFallbackLabel(0, "width_mismatch").Contains("直接回退") || !englishCatalog.DiagnosticsFallbackPair(0, "width_mismatch", 0.1, 0.2).Contains("FALLBACK"))
+{
+    throw new InvalidOperationException("Localization catalog diagnostics are incorrect");
+}
+Console.WriteLine("localization catalogs passed");
+
 var bridge = new CoreBridge();
 var verticalBytes = await bridge.MergeBytesAsync(
     new[] { red, blue },

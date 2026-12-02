@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
@@ -16,6 +17,16 @@ namespace MergeImages.UI.ViewModels
         public override string ToString() => Label;
     }
 
+    public sealed record MergeDirectionOption(MergeDirection Direction, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    public sealed record ScrollStitchConfidenceOption(ScrollStitchConfidence Confidence, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
     public partial class MainViewModel : ViewModelBase, IMainViewModel
     {
         private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -27,6 +38,7 @@ namespace MergeImages.UI.ViewModels
         private readonly IThumbnailService _thumbnailService;
         private readonly INavigationService _navigationService;
         private readonly ICoreBridge _coreBridge;
+        private readonly LocalizationService _localization;
 
         public ObservableCollection<ImageCardViewModel> ImageCards { get; } = new();
 
@@ -47,46 +59,32 @@ namespace MergeImages.UI.ViewModels
         [ObservableProperty]
         private string? _mergeError;
 
-        public IReadOnlyList<MergeDirection> AvailableDirections { get; } = Enum.GetValues<MergeDirection>();
+        public LocalizationService Localization => _localization;
 
-        public IReadOnlyList<MergeModeOption> AvailableModes { get; } = new[]
+        public IReadOnlyList<MergeDirectionOption> AvailableDirections { get; private set; } = Array.Empty<MergeDirectionOption>();
+
+        public IReadOnlyList<MergeModeOption> AvailableModes { get; private set; } = Array.Empty<MergeModeOption>();
+
+        public IReadOnlyList<ScrollStitchConfidenceOption> AvailableConfidenceLevels { get; private set; } = Array.Empty<ScrollStitchConfidenceOption>();
+
+        public IReadOnlyList<LanguageOption> AvailableLanguages => _localization.AvailableLanguages;
+
+        public MergeDirection Direction => Options.Direction;
+
+        public MergeDirectionOption SelectedDirection
         {
-            new MergeModeOption(MergeMode.ScrollStitch, "Scroll Stitch"),
-            new MergeModeOption(MergeMode.Direct, "Direct")
-        };
-
-        public IReadOnlyList<ScrollStitchConfidence> AvailableConfidenceLevels { get; } = Enum.GetValues<ScrollStitchConfidence>();
-
-        public MergeDirection Direction
-        {
-            get => Options.Direction;
+            get => AvailableDirections.First(option => option.Direction == Direction);
             set
             {
-                if (Options.Direction != value)
+                if (value is not null && value.Direction != Direction)
                 {
-                    Options = Options with { Direction = value };
-                    OnPropertyChanged(nameof(Direction));
-                    OnPropertyChanged(nameof(Options));
+                    Options = Options with { Direction = value.Direction };
+                    NotifyOptionChanged(nameof(SelectedDirection));
                 }
             }
         }
 
-        public MergeMode Mode
-        {
-            get => Options.Mode;
-            set
-            {
-                if (Options.Mode != value)
-                {
-                    Options = Options with { Mode = value };
-                    OnPropertyChanged(nameof(Mode));
-                    OnPropertyChanged(nameof(Options));
-                    OnPropertyChanged(nameof(IsScrollStitch));
-                    OnPropertyChanged(nameof(SelectedMode));
-                    OnPropertyChanged(nameof(ModeHelpText));
-                }
-            }
-        }
+        public MergeMode Mode => Options.Mode;
 
         public MergeModeOption SelectedMode
         {
@@ -95,21 +93,37 @@ namespace MergeImages.UI.ViewModels
             {
                 if (value is not null && value.Mode != Mode)
                 {
-                    Mode = value.Mode;
+                    Options = Options with { Mode = value.Mode };
+                    OnPropertyChanged(nameof(IsScrollStitch));
+                    OnPropertyChanged(nameof(ModeHelpText));
+                    NotifyOptionChanged(nameof(SelectedMode));
                 }
             }
         }
 
-        public ScrollStitchConfidence ScrollStitchConfidence
+        public ScrollStitchConfidence ScrollStitchConfidence => Options.ScrollStitchConfidence;
+
+        public ScrollStitchConfidenceOption SelectedConfidence
         {
-            get => Options.ScrollStitchConfidence;
+            get => AvailableConfidenceLevels.First(option => option.Confidence == ScrollStitchConfidence);
             set
             {
-                if (Options.ScrollStitchConfidence != value)
+                if (value is not null && value.Confidence != ScrollStitchConfidence)
                 {
-                    Options = Options with { ScrollStitchConfidence = value };
-                    OnPropertyChanged(nameof(ScrollStitchConfidence));
-                    OnPropertyChanged(nameof(Options));
+                    Options = Options with { ScrollStitchConfidence = value.Confidence };
+                    NotifyOptionChanged(nameof(SelectedConfidence));
+                }
+            }
+        }
+
+        public LanguageOption SelectedLanguage
+        {
+            get => AvailableLanguages.First(option => option.Language == _localization.Language);
+            set
+            {
+                if (value is not null && value.Language != _localization.Language)
+                {
+                    _localization.SetLanguage(value.Language);
                 }
             }
         }
@@ -126,41 +140,73 @@ namespace MergeImages.UI.ViewModels
 
         private bool CanClearImages => ImageCards.Count > 0 && !IsMerging;
 
-        public string StatusText
-        {
-            get
-            {
-                if (IsMerging) return "Merging images…";
-                return ImageCards.Count switch
-                {
-                    0 => "Add at least two images to merge.",
-                    1 => "Add at least one more image to merge.",
-                    int count => $"{count} images ready to merge."
-                };
-            }
-        }
+        public string StatusText => _localization.Catalog.StatusText(IsMerging, ImageCards.Count);
 
-        public string MergeButtonText => ImageCards.Count switch
-        {
-            0 => "Merge Images",
-            1 => "Merge 1 Image",
-            int count => $"Merge {count} Images"
-        };
+        public string MergeButtonText => _localization.Catalog.MergeButtonText(ImageCards.Count);
 
-        public string ModeHelpText => IsScrollStitch
-            ? "Scroll Stitch detects overlap in scrolling captures and stitches them. Inputs that do not match are merged directly."
-            : "Direct mode joins images in order exactly as they are.";
+        public string ModeHelpText => _localization.Catalog.ModeHelpText(IsScrollStitch);
 
         public MainViewModel(
             IDialogService dialogService,
             IThumbnailService thumbnailService,
             INavigationService navigationService,
-            ICoreBridge coreBridge)
+            ICoreBridge coreBridge,
+            LocalizationService localization)
         {
             _dialogService = dialogService;
             _thumbnailService = thumbnailService;
             _navigationService = navigationService;
             _coreBridge = coreBridge;
+            _localization = localization;
+            RefreshLocalizedOptions();
+            _localization.PropertyChanged += OnLocalizationChanged;
+        }
+
+        private void OnLocalizationChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is not nameof(LocalizationService.Catalog) and not nameof(LocalizationService.Language))
+            {
+                return;
+            }
+            RefreshLocalizedOptions();
+            if (MergeError is not null)
+            {
+                MergeError = _localization.Catalog.MergeFailure;
+            }
+            OnPropertyChanged(nameof(SelectedLanguage));
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(MergeButtonText));
+            OnPropertyChanged(nameof(ModeHelpText));
+        }
+
+        private void RefreshLocalizedOptions()
+        {
+            var catalog = _localization.Catalog;
+            AvailableDirections = Enum.GetValues<MergeDirection>()
+                .Select(value => new MergeDirectionOption(value, catalog.DirectionName(value)))
+                .ToArray();
+            AvailableModes = Enum.GetValues<MergeMode>()
+                .OrderByDescending(value => value == MergeMode.ScrollStitch)
+                .Select(value => new MergeModeOption(value, catalog.ModeName(value)))
+                .ToArray();
+            AvailableConfidenceLevels = Enum.GetValues<ScrollStitchConfidence>()
+                .Select(value => new ScrollStitchConfidenceOption(value, catalog.ConfidenceName(value)))
+                .ToArray();
+            OnPropertyChanged(nameof(AvailableDirections));
+            OnPropertyChanged(nameof(AvailableModes));
+            OnPropertyChanged(nameof(AvailableConfidenceLevels));
+            OnPropertyChanged(nameof(SelectedDirection));
+            OnPropertyChanged(nameof(SelectedMode));
+            OnPropertyChanged(nameof(SelectedConfidence));
+        }
+
+        private void NotifyOptionChanged(string selectionProperty)
+        {
+            OnPropertyChanged(nameof(Direction));
+            OnPropertyChanged(nameof(Mode));
+            OnPropertyChanged(nameof(ScrollStitchConfidence));
+            OnPropertyChanged(nameof(Options));
+            OnPropertyChanged(selectionProperty);
         }
 
         partial void OnIsMergingChanged(bool value)
@@ -189,7 +235,7 @@ namespace MergeImages.UI.ViewModels
         {
             var files = await _dialogService.ShowOpenFileDialogAsync(new Services.FileDialogOptions
             {
-                Title = "Select Images",
+                Title = _localization.Catalog.SelectImagesTitle,
                 AllowMultiple = true,
                 Filters = new[] { ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff" }
             });
@@ -267,7 +313,9 @@ namespace MergeImages.UI.ViewModels
             Options = options;
             OnPropertyChanged(nameof(Direction));
             OnPropertyChanged(nameof(Mode));
+            OnPropertyChanged(nameof(SelectedDirection));
             OnPropertyChanged(nameof(SelectedMode));
+            OnPropertyChanged(nameof(SelectedConfidence));
             OnPropertyChanged(nameof(ScrollStitchConfidence));
             OnPropertyChanged(nameof(IsScrollStitch));
             OnPropertyChanged(nameof(ModeHelpText));
@@ -285,7 +333,6 @@ namespace MergeImages.UI.ViewModels
             var item = ImageCards[oldIndex];
             ImageCards.RemoveAt(oldIndex);
             ImageCards.Insert(newIndex, item);
-
 
             for (int i = 0; i < ImageCards.Count; i++)
             {
@@ -314,7 +361,7 @@ namespace MergeImages.UI.ViewModels
             }
             catch (Exception)
             {
-                MergeError = "The merge could not be completed. Check that the image files are readable and try again.";
+                MergeError = _localization.Catalog.MergeFailure;
             }
             finally
             {

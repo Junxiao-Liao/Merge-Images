@@ -31,6 +31,7 @@
 - `MergeImages.UI/Services/StitchPlan.cs` is the diagnostic stitch-plan schema; keep it conceptually aligned with the web contract.
 - `MergeImages.UI/Services/StitchSession.cs` owns composition from original inputs plus the current crop plan, seam adjustment, and reset behavior.
 - `MergeImages.UI/Services/CoreBridge.cs` exposes `MergeDetailedAsync` returning output bytes plus the stitch session, and publishes sessions through `StitchSessionRegistry` for the preview to adopt.
+- `MergeImages.UI/Services/LocalizationService.cs` owns the English and Simplified Chinese catalogs, system-language detection, and persisted manual language selection.
 - Manual seam editing operates on the stitch plan, never on flattened bitmaps. Vertical seam editing is supported in the preview; horizontal seam editing is disabled until rotation mapping is E2E-covered.
 - Fallback pairs must remain exact direct concatenation, byte-identical to Direct mode.
 

@@ -26,12 +26,13 @@ namespace MergeImages.UI
 
                 DisableAvaloniaDataAnnotationValidation();
 
-                var dialogService = new DialogService();
+                var localization = new LocalizationService();
+                var dialogService = new DialogService(localization);
                 var thumbnailService = new ThumbnailService();
-                var navigationService = new NavigationService();
+                var navigationService = new NavigationService(localization);
                 var coreBridge = new CoreBridge();
 
-                var mainVm = new MainViewModel(dialogService, thumbnailService, navigationService, coreBridge);
+                var mainVm = new MainViewModel(dialogService, thumbnailService, navigationService, coreBridge, localization);
 
                 desktop.MainWindow = new MainWindow
                 {

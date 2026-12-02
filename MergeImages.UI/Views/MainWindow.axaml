@@ -10,7 +10,7 @@
         x:Name="RootWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/icon.ico"
-        Title="Merge Images"
+        Title="{Binding Localization.Catalog.AppTitle}"
         Width="980" Height="680"
         MinWidth="600" MinHeight="480"
         DragDrop.AllowDrop="True"
@@ -52,35 +52,43 @@
                 BorderThickness="1" CornerRadius="8" Padding="14"
                 IsEnabled="{Binding !IsMerging}">
             <StackPanel Spacing="10">
-                <TextBlock Text="Merge options" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Localization.Catalog.MergeOptionsTitle}" FontWeight="SemiBold" />
                 <WrapPanel Orientation="Horizontal">
                     <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="150">
-                        <TextBlock x:Name="DirectionLabel" Text="Direction" FontSize="12"
+                        <TextBlock x:Name="DirectionLabel" Text="{Binding Localization.Catalog.DirectionLabel}" FontSize="12"
                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                         <ComboBox ItemsSource="{Binding AvailableDirections}"
-                                  SelectedItem="{Binding Direction}"
+                                  SelectedItem="{Binding SelectedDirection}"
                                   HorizontalAlignment="Stretch"
                                   AutomationProperties.LabeledBy="{Binding #DirectionLabel}"
-                                  ToolTip.Tip="Vertical stacks images top to bottom. Horizontal places them side by side." />
+                                  ToolTip.Tip="{Binding Localization.Catalog.DirectionTooltip}" />
                     </StackPanel>
                     <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="150">
-                        <TextBlock x:Name="ModeLabel" Text="Mode" FontSize="12"
+                        <TextBlock x:Name="ModeLabel" Text="{Binding Localization.Catalog.ModeLabel}" FontSize="12"
                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                         <ComboBox ItemsSource="{Binding AvailableModes}"
                                   SelectedItem="{Binding SelectedMode}"
                                   HorizontalAlignment="Stretch"
                                   AutomationProperties.LabeledBy="{Binding #ModeLabel}"
-                                  ToolTip.Tip="Scroll Stitch removes overlap in scrolling captures. Direct joins images exactly as they are." />
+                                  ToolTip.Tip="{Binding Localization.Catalog.ModeTooltip}" />
                     </StackPanel>
                     <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="130"
                                 IsVisible="{Binding IsScrollStitch}">
-                        <TextBlock x:Name="ConfidenceLabel" Text="Scroll Stitch confidence" FontSize="12"
+                        <TextBlock x:Name="ConfidenceLabel" Text="{Binding Localization.Catalog.ConfidenceLabel}" FontSize="12"
                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                         <ComboBox ItemsSource="{Binding AvailableConfidenceLevels}"
-                                  SelectedItem="{Binding ScrollStitchConfidence}"
+                                  SelectedItem="{Binding SelectedConfidence}"
                                   HorizontalAlignment="Stretch"
                                   AutomationProperties.LabeledBy="{Binding #ConfidenceLabel}"
-                                  ToolTip.Tip="High is the default and stitches the most pairs. Lower levels fall back to direct merging sooner." />
+                                  ToolTip.Tip="{Binding Localization.Catalog.ConfidenceTooltip}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Margin="0,0,20,6" MinWidth="150">
+                        <TextBlock x:Name="LanguageLabel" Text="{Binding Localization.Catalog.LanguageLabel}" FontSize="12"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <ComboBox ItemsSource="{Binding AvailableLanguages}"
+                                  SelectedItem="{Binding SelectedLanguage}"
+                                  HorizontalAlignment="Stretch"
+                                  AutomationProperties.LabeledBy="{Binding #LanguageLabel}" />
                     </StackPanel>
                 </WrapPanel>
                 <TextBlock Text="{Binding ModeHelpText}" FontSize="12" TextWrapping="Wrap"
@@ -95,20 +103,20 @@
 
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="Images" FontWeight="SemiBold" />
-                        <TextBlock Text="Merged in the order shown. Drag the grip to reorder, or drop more images anywhere in this window."
+                        <TextBlock Text="{Binding Localization.Catalog.ImagesTitle}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Localization.Catalog.ImagesInstructions}"
                                    FontSize="12" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
                                    IsVisible="{Binding !IsEmpty}" />
                     </StackPanel>
-                    <Button Grid.Column="1" Content="Add Images"
+                    <Button Grid.Column="1" Content="{Binding Localization.Catalog.AddImages}"
                             Command="{Binding SelectImagesCommand}"
                             Margin="8,0,0,0"
-                            AutomationProperties.Name="Add images" />
-                    <Button Grid.Column="2" Content="Clear"
+                            AutomationProperties.Name="{Binding Localization.Catalog.AddImages}" />
+                    <Button Grid.Column="2" Content="{Binding Localization.Catalog.ClearImages}"
                             Command="{Binding ClearAllImagesCommand}"
                             Margin="8,0,0,0"
-                            AutomationProperties.Name="Clear all images" />
+                            AutomationProperties.Name="{Binding Localization.Catalog.ClearAllImages}" />
                 </Grid>
 
                 <Grid Grid.Row="1">
@@ -121,16 +129,16 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                         </Border>
-                        <TextBlock Text="Drop images here" FontSize="18" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding Localization.Catalog.DropImagesHere}" FontSize="18" FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Text="Scrolling screenshots or ordinary images in PNG, JPEG, WebP, BMP, or TIFF format."
+                        <TextBlock Text="{Binding Localization.Catalog.SupportedFormatsDescription}"
                                    FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
                                    HorizontalAlignment="Center"
                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                        <Button Content="Browse Images"
+                        <Button Content="{Binding Localization.Catalog.BrowseImages}"
                                 Command="{Binding SelectImagesCommand}"
                                 HorizontalAlignment="Center" Margin="0,6,0,0"
-                                AutomationProperties.Name="Browse images" />
+                                AutomationProperties.Name="{Binding Localization.Catalog.BrowseImages}" />
                     </StackPanel>
 
                     <ScrollViewer IsVisible="{Binding !IsEmpty}" VerticalScrollBarVisibility="Auto">
@@ -147,8 +155,8 @@
                                             <Border Grid.Column="0" Classes="drag-handle" Width="30"
                                                     VerticalAlignment="Stretch" CornerRadius="4"
                                                     Cursor="Hand"
-                                                    ToolTip.Tip="Drag to reorder"
-                                                    AutomationProperties.Name="Drag to reorder"
+                                                    ToolTip.Tip="{Binding DataContext.Localization.Catalog.DragToReorder, ElementName=RootWindow}"
+                                                    AutomationProperties.Name="{Binding DataContext.Localization.Catalog.DragToReorder, ElementName=RootWindow}"
                                                     PointerPressed="OnDragHandlePointerPressed">
                                                 <TextBlock Text="⋮⋮" FontSize="14"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -163,7 +171,7 @@
                                                 <Border Width="20" Height="20" CornerRadius="10"
                                                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2"
                                                         Background="{DynamicResource SystemControlHighlightAccentBrush}"
-                                                        ToolTip.Tip="Merge order">
+                                                        ToolTip.Tip="{Binding DataContext.Localization.Catalog.MergeOrder, ElementName=RootWindow}">
                                                     <TextBlock Text="{Binding Order}" FontSize="11" FontWeight="SemiBold"
                                                                Foreground="White"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -183,8 +191,8 @@
                                                     VerticalAlignment="Center"
                                                     Command="{Binding DataContext.RemoveImageCommand, ElementName=RootWindow}"
                                                     CommandParameter="{Binding Id}"
-                                                    AutomationProperties.Name="{Binding FilePath, StringFormat='Remove {0}'}"
-                                                    ToolTip.Tip="Remove this image" />
+                                                    AutomationProperties.Name="{Binding DataContext.Localization.Catalog.RemoveImage, ElementName=RootWindow}"
+                                                    ToolTip.Tip="{Binding DataContext.Localization.Catalog.RemoveImage, ElementName=RootWindow}" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -200,7 +208,7 @@
                 <ProgressBar Width="140" IsIndeterminate="True"
                              VerticalAlignment="Center"
                              IsVisible="{Binding IsMerging}"
-                             AutomationProperties.Name="Merge in progress" />
+                             AutomationProperties.Name="{Binding Localization.Catalog.MergeInProgress}" />
                 <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                 <TextBlock Text="{Binding MergeError}" VerticalAlignment="Center" TextWrapping="Wrap"
@@ -212,7 +220,7 @@
                     Command="{Binding MergeCommand}"
                     MinWidth="150" MinHeight="38"
                     FontWeight="SemiBold" Padding="20,0"
-                    AutomationProperties.Name="Merge images" />
+                    AutomationProperties.Name="{Binding MergeButtonText}" />
         </Grid>
     </Grid>
 </Window>

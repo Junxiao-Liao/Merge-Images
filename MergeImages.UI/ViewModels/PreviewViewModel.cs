@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -47,6 +48,7 @@ namespace MergeImages.UI.ViewModels
         private readonly INavigationService _navigationService;
         private readonly IDialogService _dialogService;
         private readonly ICoreBridge _coreBridge;
+        private readonly LocalizationService _localization;
         private readonly DispatcherTimer _debounceTimer;
         private StitchSession? _session;
         private bool _recomposeRunning;
@@ -96,12 +98,15 @@ namespace MergeImages.UI.ViewModels
 
         public ExportFormat[] AvailableExportFormats { get; } = System.Enum.GetValues<ExportFormat>();
 
+        public LocalizationService Localization => _localization;
+
         public PreviewViewModel(
             Bitmap mergedImage,
             INavigationService navigationService,
             IDialogService dialogService,
-            ICoreBridge coreBridge)
-            : this(mergedImage, navigationService, dialogService, coreBridge, StitchSessionRegistry.AdoptLatest(TimeSpan.FromSeconds(20)))
+            ICoreBridge coreBridge,
+            LocalizationService localization)
+            : this(mergedImage, navigationService, dialogService, coreBridge, localization, StitchSessionRegistry.AdoptLatest(TimeSpan.FromSeconds(20)))
         {
         }
 
@@ -110,12 +115,14 @@ namespace MergeImages.UI.ViewModels
             INavigationService navigationService,
             IDialogService dialogService,
             ICoreBridge coreBridge,
+            LocalizationService localization,
             StitchSession? session)
         {
             _mergedImageSource = mergedImage;
             _navigationService = navigationService;
             _dialogService = dialogService;
             _coreBridge = coreBridge;
+            _localization = localization;
             _session = session;
             _debounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
             _debounceTimer.Tick += (_, _) =>
@@ -123,6 +130,18 @@ namespace MergeImages.UI.ViewModels
                 _debounceTimer.Stop();
                 _ = RunRecomposeAsync();
             };
+            RefreshSeams();
+            UpdateDiagnostics();
+            UpdateStatus();
+            _localization.PropertyChanged += OnLocalizationChanged;
+        }
+
+        private void OnLocalizationChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is not nameof(LocalizationService.Catalog) and not nameof(LocalizationService.Language))
+            {
+                return;
+            }
             RefreshSeams();
             UpdateDiagnostics();
             UpdateStatus();
@@ -336,8 +355,8 @@ namespace MergeImages.UI.ViewModels
                     IsSelected = pair.Index == SelectedSeamIndex,
                     ConfidencePercent = pair.ForwardProbability * 100.0,
                     Label = pair.IsFallback
-                        ? $"pair {pair.Index + 1}: direct fallback ({pair.FallbackReason ?? "unknown"})"
-                        : $"pair {pair.Index + 1}: seam offset {pair.SeamOffset}px"
+                        ? _localization.Catalog.SeamFallbackLabel(pair.Index, pair.FallbackReason)
+                        : _localization.Catalog.SeamLabel(pair.Index, pair.SeamOffset)
                 });
             }
             OnPropertyChanged(nameof(ShowSeamOverlay));
@@ -352,22 +371,22 @@ namespace MergeImages.UI.ViewModels
             }
             var plan = _session.Plan;
             var builder = new StringBuilder();
-            builder.AppendLine($"schema v{plan.SchemaVersion} | direction {plan.Direction} | output {plan.OutputWidth}x{plan.OutputHeight}");
-            builder.AppendLine($"model {plan.ModelVersion} | postprocessor v{plan.PostprocessorVersion} | confidence {plan.Confidence}");
-            builder.AppendLine($"model sha256 {plan.ModelArtifactHash}");
+            builder.AppendLine(_localization.Catalog.DiagnosticsSchema(plan.SchemaVersion, plan.Direction, plan.OutputWidth, plan.OutputHeight));
+            builder.AppendLine(_localization.Catalog.DiagnosticsModel(plan.ModelVersion, plan.PostprocessorVersion, plan.Confidence));
+            builder.AppendLine(_localization.Catalog.DiagnosticsModelHash(plan.ModelArtifactHash));
             foreach (var input in plan.Inputs)
             {
-                builder.AppendLine($"input {input.Index}: source {input.SourceWidth}x{input.SourceHeight} analysis {input.AnalysisWidth}x{input.AnalysisHeight} crop top {input.AppliedTopCrop} bottom {input.AppliedBottomCrop} output y {input.OutputPosition} h {input.OutputHeight}");
+                builder.AppendLine(_localization.Catalog.DiagnosticsInput(input.Index, input.SourceWidth, input.SourceHeight, input.AnalysisWidth, input.AnalysisHeight, input.AppliedTopCrop, input.AppliedBottomCrop, input.OutputPosition, input.OutputHeight));
             }
             foreach (var pair in plan.Pairs)
             {
                 if (pair.Accepted)
                 {
-                    builder.AppendLine($"pair {pair.Index}: accepted fwd {pair.ForwardProbability:F3} rev {pair.ReverseProbability:E1} shift {pair.RefinedScrollShift}px (neural {pair.PredictedScrollShiftPixels}px) overlap {pair.OverlapPixels}px score {pair.SeamRefinementScore:F4} crops {pair.CurrentFirstBottomCrop}/{pair.CurrentSecondTopCrop} seam [{pair.SeamMinOffset},{pair.SeamMaxOffset}] offset {pair.SeamOffset}");
+                    builder.AppendLine(_localization.Catalog.DiagnosticsAcceptedPair(pair.Index, pair.ForwardProbability, pair.ReverseProbability, pair.RefinedScrollShift, pair.PredictedScrollShiftPixels, pair.OverlapPixels, pair.SeamRefinementScore, pair.CurrentFirstBottomCrop, pair.CurrentSecondTopCrop, pair.SeamMinOffset, pair.SeamMaxOffset, pair.SeamOffset));
                 }
                 else
                 {
-                    builder.AppendLine($"pair {pair.Index}: FALLBACK ({pair.FallbackReason}) fwd {pair.ForwardProbability:F3} rev {pair.ReverseProbability:E1}");
+                    builder.AppendLine(_localization.Catalog.DiagnosticsFallbackPair(pair.Index, pair.FallbackReason, pair.ForwardProbability, pair.ReverseProbability));
                 }
             }
             DiagnosticsText = builder.ToString();
@@ -383,19 +402,19 @@ namespace MergeImages.UI.ViewModels
             var parts = new System.Collections.Generic.List<string>();
             if (IsRecomposing)
             {
-                parts.Add("Recomposing...");
+                parts.Add(_localization.Catalog.Recomposing);
             }
             if (HasUnsavedManualEdits)
             {
-                parts.Add("Manual edits not saved");
+                parts.Add(_localization.Catalog.ManualEditsNotSaved);
             }
             if (_session.Horizontal)
             {
-                parts.Add("Horizontal seam editing unavailable");
+                parts.Add(_localization.Catalog.HorizontalSeamEditingUnavailable);
             }
             if (_session.Plan.Pairs.Any(pair => pair.IsFallback))
             {
-                parts.Add("Fallback pairs concatenated directly");
+                parts.Add(_localization.Catalog.FallbackPairsConcatenated);
             }
             StatusText = string.Join(" | ", parts);
             OnPropertyChanged(nameof(HasUnsavedManualEdits));
@@ -421,7 +440,7 @@ namespace MergeImages.UI.ViewModels
 
             var path = await _dialogService.ShowSaveFileDialogAsync(new Services.FileDialogOptions
             {
-                Title = "Save Merged Image",
+                Title = _localization.Catalog.SaveMergedImageTitle,
                 SuggestedFileName = "merged",
                 Filters = new[] { SelectedFormat.ToString().ToLowerInvariant() }
             });

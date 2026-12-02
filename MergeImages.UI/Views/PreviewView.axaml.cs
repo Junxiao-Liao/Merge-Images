@@ -125,7 +125,7 @@ namespace MergeImages.UI.Views
                         Points = { new Avalonia.Point(0, y), new Avalonia.Point(width, y) }
                     };
                     SeamOverlay.Children.Add(line);
-                    var fallbackLabel = CreateLabel($"direct fallback - not stitched", 8, y + 4, true);
+                    var fallbackLabel = CreateLabel(vm.Localization.Catalog.DirectFallbackNotStitched, 8, y + 4, true);
                     SeamOverlay.Children.Add(fallbackLabel);
                 }
                 else
@@ -160,9 +160,9 @@ namespace MergeImages.UI.Views
                     Canvas.SetTop(handle, y - 7);
                     SeamOverlay.Children.Add(handle);
 
-                    var text = seam.Offset == 0 ? $"seam {seam.PairIndex + 1}" : $"seam {seam.PairIndex + 1} {(seam.Offset > 0 ? "+" : "")}{seam.Offset}px";
+                    var text = vm.Localization.Catalog.OverlaySeamLabel(seam.PairIndex, seam.Offset);
                     SeamOverlay.Children.Add(CreateLabel(text, 8, y + 4, false));
-                    var rangeText = $"range [{seam.MinOutputY - seam.OutputY:0}..{seam.MaxOutputY - seam.OutputY:0}]";
+                    var rangeText = vm.Localization.Catalog.OverlayRangeLabel(seam.MinOutputY - seam.OutputY, seam.MaxOutputY - seam.OutputY);
                     SeamOverlay.Children.Add(CreateLabel(rangeText, 8, Math.Max(0, y - 20), false));
                 }
             }
