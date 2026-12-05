@@ -88,6 +88,20 @@ if (PngWidth(fallbackBytes) != 10 || PngHeight(fallbackBytes) != 20)
 
 Console.WriteLine("baseline behavior passed");
 
+var chromeFrames = Enumerable.Range(1, 4).Select(index => Path.Combine(fixtureRoot, $"translucent-chrome-frame-{index}.png")).ToArray();
+var chromeOutput = await bridge.MergeDetailedAsync(chromeFrames, new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch));
+using (var chromeSession = chromeOutput.Session ?? throw new InvalidOperationException("Missing translucent chrome stitch session"))
+{
+    var chromePlan = chromeSession.Plan;
+    if (PngWidth(chromeOutput.Bytes) != 1290 || PngHeight(chromeOutput.Bytes) != 6634 ||
+        !chromePlan.Pairs.All(pair => pair.Accepted) || !chromePlan.Pairs.Select(pair => pair.RefinedScrollShift).SequenceEqual(new[] { 1520, 1560, 1530 }) ||
+        chromePlan.Inputs[0].AppliedTopCrop != 323 || chromePlan.Inputs[^1].AppliedBottomCrop != 449)
+    {
+        throw new InvalidOperationException("Translucent chrome recovery produced the wrong output: " + chromePlan.ToJson());
+    }
+}
+Console.WriteLine("translucent chrome recovery passed");
+
 var detailed = await bridge.MergeDetailedAsync(
     new[] { scrollFirst, scrollSecond },
     new MergeOptionsViewModel(MergeDirection.Vertical, BackgroundColorChoice.Transparent, MergeMode.ScrollStitch));

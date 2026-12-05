@@ -94,6 +94,22 @@ namespace MergeImages.UI.Services
                 }
 
                 EnforceSequenceConsistency(processed, inferences, images);
+                if (!horizontal && processed.Any(pair => !pair.Accepted) && processed.All(pair => pair.Accepted || pair.FallbackReason is "weak_gradient_correlation" or "weak_alignment_cost" or "no_verifiable_overlap") && StitchPostprocessor.RepeatedTranslucentChrome(luminance) is { } window)
+                {
+                    var retry = inferences.Select((inference, index) => StitchPostprocessor.Process(inference, luminance[index], luminance[index + 1], threshold, window)).ToList();
+                    if (retry.Select((pair, index) => pair.Accepted && (!processed[index].Accepted || Math.Abs(pair.RefinedScrollShift - processed[index].RefinedScrollShift) <= 2)).All(valid => valid) &&
+                        luminance.Select((profile, index) =>
+                        {
+                            var top = index == 0 ? window.Top : retry[index - 1].AutomaticSecondTopCrop;
+                            var end = index == retry.Count ? window.End : profile.Height - retry[index].AutomaticFirstBottomCrop;
+                            return end - top >= 8;
+                        }).All(valid => valid))
+                    {
+                        processed = retry;
+                        plan.TrimmedTop = window.Top;
+                        plan.TrimmedBottom = luminance[0].Height - window.End;
+                    }
+                }
 
                 for (var index = 0; index < processed.Count; index++)
                 {

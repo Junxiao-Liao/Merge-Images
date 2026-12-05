@@ -68,8 +68,8 @@ namespace MergeImages.UI.Services
                 {
                     var input = plan.Inputs[index];
                     var height = images[index].Height;
-                    var topCrop = 0;
-                    var bottomCrop = 0;
+                    var topCrop = index == 0 ? plan.TrimmedTop : 0;
+                    var bottomCrop = index == images.Count - 1 ? plan.TrimmedBottom : 0;
                     if (index > 0 && plan.Pairs[index - 1].Accepted)
                     {
                         topCrop = plan.Pairs[index - 1].CurrentSecondTopCrop;

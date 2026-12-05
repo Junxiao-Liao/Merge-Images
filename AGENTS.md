@@ -20,6 +20,7 @@
 - Direct mode is ordinary concatenation.
 - Scroll Stitch uses the shared bundled ONNX model.
 - Vertical inference is native. Horizontal Scroll Stitch rotates inputs, performs vertical inference/composition, and rotates the result back.
+- For three or more same-size portrait captures, Scroll Stitch can retry a failed overlap check without repeated translucent bars. It trims the outer bars only when every retried join verifies.
 - Inputs that do not pass the confidence threshold must fall back to exact direct concatenation without cropping, repair, or normalization.
 - Scroll Stitch confidence is exposed as Low, Medium, and High. High is the default and is the most aggressive level.
 - Output is PNG.

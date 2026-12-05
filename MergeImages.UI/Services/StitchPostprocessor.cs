@@ -148,8 +148,8 @@ namespace MergeImages.UI.Services
 
     public static class StitchPostprocessor
     {
-        public const string Version = "0.1.0";
-        public const string ConfigHash = "9fb9f969905ebc7c1a0083f1effa665fe9b5cd94e13cf62aff6393996b349d38";
+        public const string Version = "0.2.0";
+        public const string ConfigHash = "81807c8e4c5c0d4f305b0cfeb3d6383cfeea35230bbaecdaee88d950c6a0beda";
 
         private const int MinWidthPixels = 64;
         private const int MinHeightPixels = 128;
@@ -271,7 +271,7 @@ namespace MergeImages.UI.Services
             };
         }
 
-        public static PostprocessedPair Process(PairInference inference, FrameLuminance first, FrameLuminance second, double probabilityThreshold)
+        public static PostprocessedPair Process(PairInference inference, FrameLuminance first, FrameLuminance second, double probabilityThreshold, (int Top, int End)? contentWindow = null)
         {
             if (MinWidthPixels > Math.Min(first.Width, second.Width) || MinHeightPixels > Math.Min(first.Height, second.Height))
             {
@@ -317,9 +317,10 @@ namespace MergeImages.UI.Services
             var secondTopCropGuard = Math.Max(neuralSecondTopChrome, guard.TopRepeatedEndY);
             firstBottomCrop = Math.Min(firstBottomCrop, Math.Max(0, firstHeight - MinOverlapRows - 1));
             secondBottomCrop = Math.Min(secondBottomCrop, Math.Max(0, secondHeight - MinOverlapRows - 1));
-            var secondTopY = Math.Min(secondTopCropGuard, Math.Max(0, secondHeight - MinOverlapRows - 1));
-            var firstBottomEnd = firstHeight - firstBottomCrop;
-            var secondBottomEnd = secondHeight - secondBottomCrop;
+            var secondTopY = contentWindow?.Top ?? Math.Min(secondTopCropGuard, Math.Max(0, secondHeight - MinOverlapRows - 1));
+            var firstBottomEnd = contentWindow?.End ?? firstHeight - firstBottomCrop;
+            var secondBottomEnd = contentWindow?.End ?? secondHeight - secondBottomCrop;
+            if (contentWindow.HasValue) firstBottomCrop = firstHeight - firstBottomEnd;
             var scrollPrior = PythonRound(FiniteScalar(inference.ScrollShiftNorm) * secondHeight);
             var cropPrior = firstHeight - neuralFirstBottomCrop - neuralSecondTopCrop;
             var refinement = RefineShift(
@@ -355,6 +356,10 @@ namespace MergeImages.UI.Services
             {
                 return RejectWithRefinement(inference, "ambiguous_shift_peak", refinement);
             }
+            if (contentWindow.HasValue && (best.Cost > 0.12 || best.GradientCorrelation < 0.9 || refinement.PeakMargin < 0.65 || best.OverlapRows < Math.Max(64, PythonRound(secondHeight * 0.1))))
+            {
+                return RejectWithRefinement(inference, "weak_translucent_chrome_retry", refinement);
+            }
 
             var seam = ChooseLowEnergySeam(
                 first,
@@ -369,6 +374,7 @@ namespace MergeImages.UI.Services
             var floatingSuspected = FloatingBottomSuspected(first, firstBottomEnd);
             var unrecoverable = floatingSuspected ? Math.Max(0, firstBottomCrop - best.OverlapRows) : 0;
             var warnings = new List<string>();
+            if (contentWindow.HasValue) warnings.Add("fixed_translucent_chrome_trimmed");
             if (unrecoverable != 0)
             {
                 warnings.Add("possible_unrecoverable_bottom_occlusion");
@@ -602,6 +608,71 @@ namespace MergeImages.UI.Services
                 TopRepeatedRows = topEnd,
                 BottomRepeatedRows = height - bottomStart
             };
+        }
+
+        internal static (int Top, int End)? RepeatedTranslucentChrome(IReadOnlyList<FrameLuminance> profiles)
+        {
+            var height = profiles[0].Height;
+            var width = profiles[0].FingerprintWidth;
+            var sourceWidth = profiles[0].Width;
+            if (profiles.Count < 3 || sourceWidth < 160 || height < 1.6 * sourceWidth || profiles.Any(profile => profile.Height != height || profile.Width != sourceWidth))
+            {
+                return null;
+            }
+            var block = Math.Max(4, PythonRound(height / 256.0));
+            var probe = PythonRound(height * 0.2);
+            var minimumMatches = Math.Max(4, PythonRound(width * 0.012));
+            bool MatchedRow(int y)
+            {
+                var matches = 0;
+                var offset = y * width;
+                for (var x = offset + 1; x < offset + width; x++)
+                {
+                    var low = double.PositiveInfinity;
+                    var high = double.NegativeInfinity;
+                    foreach (var profile in profiles)
+                    {
+                        var gradient = (double)profile.Fingerprint[x] - profile.Fingerprint[x - 1];
+                        low = Math.Min(low, gradient);
+                        high = Math.Max(high, gradient);
+                    }
+                    var minMagnitude = Math.Min(Math.Abs(low), Math.Abs(high));
+                    var maxMagnitude = Math.Max(Math.Abs(low), Math.Abs(high));
+                    if (minMagnitude >= 8 && high - low <= Math.Max(5, 0.35 * maxMagnitude) && ++matches >= minimumMatches)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            bool MatchedBlock(int start)
+            {
+                var rows = 0;
+                for (var y = start; y < start + block; y++)
+                {
+                    if (MatchedRow(y)) rows++;
+                }
+                return rows * 2 >= block;
+            }
+            var top = 0;
+            var end = height;
+            var topBlocks = 0;
+            var bottomBlocks = 0;
+            for (var offset = 0; offset + block <= probe; offset += block)
+            {
+                if (MatchedBlock(offset))
+                {
+                    top = offset + block;
+                    topBlocks++;
+                }
+                if (MatchedBlock(height - offset - block))
+                {
+                    end = height - offset - block;
+                    bottomBlocks++;
+                }
+            }
+            if (topBlocks < 3 || bottomBlocks < 3) return null;
+            return (top + PythonRound(height * 0.017), end - PythonRound(height * 0.015));
         }
 
         private static double TrimmedMean(double[] values, double fraction)

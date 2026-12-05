@@ -91,6 +91,8 @@ namespace MergeImages.UI.Services
         public string PostprocessorVersion { get; set; } = string.Empty;
         public string PostprocessorConfigHash { get; set; } = string.Empty;
         public string Confidence { get; set; } = string.Empty;
+        public int TrimmedTop { get; set; }
+        public int TrimmedBottom { get; set; }
         public List<StitchPlanInput> Inputs { get; set; } = new();
         public List<StitchPlanPair> Pairs { get; set; } = new();
 
